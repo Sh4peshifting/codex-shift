@@ -3,7 +3,15 @@ import 'dart:convert';
 /// Only quota metadata survives parsing. The session creator may differ from
 /// the person using a resumed thread, so no snapshot is bound to a profile.
 class Usage {
-  const Usage(this.limit, this.window, this.percent, this.minutes, this.reset, this.at, this.plan);
+  const Usage(
+    this.limit,
+    this.window,
+    this.percent,
+    this.minutes,
+    this.reset,
+    this.at,
+    this.plan,
+  );
 
   final String limit;
   final String window;
@@ -24,7 +32,8 @@ class Usage {
 
 class UsageReader {
   final _latest = <(String, String), Usage>{};
-  List<Usage> get snapshots => _latest.values.toList()..sort((a,b) => b.at.compareTo(a.at));
+  List<Usage> get snapshots =>
+      _latest.values.toList()..sort((a, b) => b.at.compareTo(a.at));
 
   void accept(String line) {
     if (!line.contains('rate_limits')) return;
@@ -43,7 +52,8 @@ class UsageReader {
     final at = DateTime.tryParse(timestamp);
     if (at == null) return;
     final limit = rate['limit_id'] ?? 'codex';
-    if (limit is! String || !RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(limit)) return;
+    if (limit is! String || !RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(limit))
+      return;
     final plan = rate['plan_type'];
     for (final key in ['primary', 'secondary']) {
       final row = rate[key];
@@ -55,11 +65,26 @@ class UsageReader {
       final minutes = row['window_minutes'];
       final seconds = row['resets_at'];
       _latest[(limit, key)] = Usage(
-        limit, key, used.toDouble(), minutes is int && minutes > 0 ? minutes : null,
+        limit,
+        key,
+        used.toDouble(),
+        minutes is int && minutes > 0 ? minutes : null,
         seconds is int && seconds >= 0 && seconds < 253402300800
-            ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000) : null,
+            ? DateTime.fromMillisecondsSinceEpoch(seconds * 1000)
+            : null,
         at.toLocal(),
-        plan is String && const {'free','plus','pro','team','business','enterprise','edu'}.contains(plan) ? plan : null,
+        plan is String &&
+                const {
+                  'free',
+                  'plus',
+                  'pro',
+                  'team',
+                  'business',
+                  'enterprise',
+                  'edu',
+                }.contains(plan)
+            ? plan
+            : null,
       );
     }
   }

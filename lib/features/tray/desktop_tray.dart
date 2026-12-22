@@ -7,46 +7,64 @@ import '../accounts/workspace.dart';
 import '../settings/preferences.dart';
 
 class DesktopTray with TrayListener, WindowListener {
-  DesktopTray(this.accounts,this.settings);
+  DesktopTray(this.accounts, this.settings);
   final Workspace accounts;
   final Preferences settings;
-  bool _exiting=false;
-  Future<void> _updates=Future.value();
+  bool _exiting = false;
+  Future<void> _updates = Future.value();
 
   Future<void> start() async {
     try {
       await windowManager.ensureInitialized();
-      if(Platform.isLinux) {
-        final check=await Process.run('gdbus',[
-          'call','--session','--dest','org.freedesktop.DBus','--object-path','/org/freedesktop/DBus',
-          '--method','org.freedesktop.DBus.NameHasOwner','org.kde.StatusNotifierWatcher',
-        ]).timeout(const Duration(seconds:2));
-        if(check.exitCode!=0 || !check.stdout.toString().contains('true')) return;
+      if (Platform.isLinux) {
+        final check = await Process.run('gdbus', [
+          'call',
+          '--session',
+          '--dest',
+          'org.freedesktop.DBus',
+          '--object-path',
+          '/org/freedesktop/DBus',
+          '--method',
+          'org.freedesktop.DBus.NameHasOwner',
+          'org.kde.StatusNotifierWatcher',
+        ]).timeout(const Duration(seconds: 2));
+        if (check.exitCode != 0 || !check.stdout.toString().contains('true'))
+          return;
       }
-      await trayManager.setIcon(Platform.isWindows ? 'assets/shift.ico' : 'assets/shift.png');
+      await trayManager.setIcon(
+        Platform.isWindows ? 'assets/shift.ico' : 'assets/shift.png',
+      );
       await _menu();
       trayManager.addListener(this);
       windowManager.addListener(this);
       await windowManager.setPreventClose(true);
-      settings.trayAvailable=true;
+      settings.trayAvailable = true;
       accounts.addListener(_refresh);
     } catch (_) {
       await _disable();
     }
   }
 
-  Future<void> _menu() => trayManager.setContextMenu(Menu(items:[
-    MenuItem(key:'open',label:'打开 Codex Shift'),
-    if(accounts.profiles.isNotEmpty) MenuItem.separator(),
-    for(final p in accounts.profiles)
-      MenuItem(key:'profile-${p.id}',label:'${p.id==accounts.current ? '✓ ' : ''}${p.name} · 演示',
-        disabled:p.id==accounts.current || p.health!=Health.saved),
-    MenuItem.separator(),MenuItem(key:'exit',label:'退出'),
-  ]));
+  Future<void> _menu() => trayManager.setContextMenu(
+    Menu(
+      items: [
+        MenuItem(key: 'open', label: '打开 Codex Shift'),
+        if (accounts.profiles.isNotEmpty) MenuItem.separator(),
+        for (final p in accounts.profiles)
+          MenuItem(
+            key: 'profile-${p.id}',
+            label: '${p.id == accounts.current ? '✓ ' : ''}${p.name} · 演示',
+            disabled: p.id == accounts.current || p.health != Health.saved,
+          ),
+        MenuItem.separator(),
+        MenuItem(key: 'exit', label: '退出'),
+      ],
+    ),
+  );
 
-  void _refresh(){
-    _updates=_updates.then((_) async {
-      if(_exiting || !settings.trayAvailable) return;
+  void _refresh() {
+    _updates = _updates.then((_) async {
+      if (_exiting || !settings.trayAvailable) return;
       try {
         await _menu();
       } catch (_) {
@@ -61,19 +79,23 @@ class DesktopTray with TrayListener, WindowListener {
     trayManager.removeListener(this);
     windowManager.removeListener(this);
     settings.disableTray();
-    try { await windowManager.setPreventClose(false); } catch (_) {}
-    try { await trayManager.destroy(); } catch (_) {}
+    try {
+      await windowManager.setPreventClose(false);
+    } catch (_) {}
+    try {
+      await trayManager.destroy();
+    } catch (_) {}
   }
 
   Future<void> _open() async {
-    if(await windowManager.isMinimized()) await windowManager.restore();
+    if (await windowManager.isMinimized()) await windowManager.restore();
     await windowManager.show();
     await windowManager.focus();
   }
 
   Future<void> _quit() async {
-    if(_exiting) return;
-    _exiting=true;
+    if (_exiting) return;
+    _exiting = true;
     await settings.pending;
     await _updates;
     await _disable();
@@ -82,7 +104,7 @@ class DesktopTray with TrayListener, WindowListener {
 
   @override
   void onWindowClose() async {
-    if(settings.keepInTray && settings.trayAvailable) {
+    if (settings.keepInTray && settings.trayAvailable) {
       await windowManager.hide();
     } else {
       await _quit();
@@ -95,13 +117,13 @@ class DesktopTray with TrayListener, WindowListener {
   void onTrayIconRightMouseDown() => trayManager.popUpContextMenu();
 
   @override
-  void onTrayMenuItemClick(MenuItem item){
-    final key=item.key ?? '';
-    if(key=='open') _open();
-    if(key=='exit') _quit();
-    if(key.startsWith('profile-')) {
-      final id=int.tryParse(key.substring(8));
-      if(id!=null) accounts.activate(id);
+  void onTrayMenuItemClick(MenuItem item) {
+    final key = item.key ?? '';
+    if (key == 'open') _open();
+    if (key == 'exit') _quit();
+    if (key.startsWith('profile-')) {
+      final id = int.tryParse(key.substring(8));
+      if (id != null) accounts.activate(id);
     }
   }
 }

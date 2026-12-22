@@ -11,14 +11,17 @@ class SessionFile {
   final File _file;
 
   static Future<SessionFile?> choose() async {
-    final file = await openFile(acceptedTypeGroups: [
-      const XTypeGroup(label: 'Codex session', extensions: ['jsonl']),
-    ]);
+    final file = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(label: 'Codex session', extensions: ['jsonl']),
+      ],
+    );
     return file == null ? null : SessionFile(File(file.path));
   }
 
   Future<List<Usage>> read() async {
-    if (await FileSystemEntity.type(_file.path, followLinks: false) != FileSystemEntityType.file) {
+    if (await FileSystemEntity.type(_file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
       throw const FileSystemException();
     }
     final file = await _file.open();
@@ -33,7 +36,9 @@ class SessionFile {
       for (var i = 0; i < data.length; i++) {
         if (data[i] != 10) continue;
         if (start >= 0 && i - start <= 256 * 1024) {
-          reader.accept(utf8.decode(data.sublist(start, i), allowMalformed: true));
+          reader.accept(
+            utf8.decode(data.sublist(start, i), allowMalformed: true),
+          );
         }
         start = i + 1;
       }
