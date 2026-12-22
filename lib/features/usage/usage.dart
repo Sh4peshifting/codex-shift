@@ -21,6 +21,17 @@ class Usage {
   final DateTime at;
   final String? plan;
 
+  Map<String, dynamic> encode() => {
+    'limit': limit, 'window': window, 'used': percent, 'minutes': minutes,
+    'reset': reset?.millisecondsSinceEpoch, 'at': at.microsecondsSinceEpoch, 'plan': plan,
+  };
+
+  factory Usage.decode(Map data) => Usage(
+    data['limit'], data['window'], (data['used'] as num).toDouble(), data['minutes'],
+    data['reset'] == null ? null : DateTime.fromMillisecondsSinceEpoch(data['reset']),
+    DateTime.fromMicrosecondsSinceEpoch(data['at']), data['plan'],
+  );
+
   String get duration {
     final m = minutes;
     if (m == null) return window == 'primary' ? '主要窗口' : '次要窗口';
@@ -31,6 +42,8 @@ class Usage {
 }
 
 class UsageReader {
+  UsageReader({this.onSample});
+  final void Function(Usage sample, String? user, String? space)? onSample;
   final _latest = <(String, String), Usage>{};
   List<Usage> get snapshots =>
       _latest.values.toList()..sort((a, b) => b.at.compareTo(a.at));
@@ -56,17 +69,20 @@ class UsageReader {
         !RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(limit)) {
       return;
     }
+    final user = payload['user_id'];
+    final space = payload['account_id'];
+    if (user != null && user is! String || space != null && space is! String) {
+      return;
+    }
     final plan = rate['plan_type'];
     for (final key in ['primary', 'secondary']) {
       final row = rate[key];
       if (row is! Map) continue;
       final used = row['used_percent'];
       if (used is! num || !used.isFinite || used < 0) continue;
-      final prior = _latest[(limit, key)];
-      if (prior != null && !prior.at.isBefore(at)) continue;
       final minutes = row['window_minutes'];
       final seconds = row['resets_at'];
-      _latest[(limit, key)] = Usage(
+      final sample = Usage(
         limit,
         key,
         used.toDouble(),
@@ -88,6 +104,12 @@ class UsageReader {
             ? plan
             : null,
       );
+      if (onSample != null) {
+        onSample!(sample, user, space);
+      } else {
+        final prior = _latest[(limit, key)];
+        if (prior == null || prior.at.isBefore(at)) _latest[(limit, key)] = sample;
+      }
     }
   }
 }

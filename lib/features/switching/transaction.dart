@@ -18,6 +18,11 @@ class Transaction {
   final Library book;
   final Future<void> Function()? checkpoint;
 
+  void record(String? raw) {
+    final id = raw == null ? null : book.match(Login.parse(raw))?.id;
+    book.history.observe(id, DateTime.now(), transition: true);
+  }
+
   Future<String?> snapshot() async {
     if (book.journal != null) {
       throw recoveryNeeded;
@@ -46,6 +51,7 @@ class Transaction {
     final before = await snapshot();
     final target = book.byId(id).login.raw;
     if (before == target) {
+      record(target);
       await vault.save(book.encode());
       return;
     }
@@ -95,6 +101,8 @@ class Transaction {
       'after': next,
       'home': book.home,
     };
+    book.history.observe(before == null ? null : book.match(Login.parse(before))?.id, DateTime.now());
+    record(null);
     book.journal = marker;
     await vault.save(book.encode());
     try {
@@ -107,6 +115,7 @@ class Transaction {
         return;
       }
       commit?.call();
+      record(next);
       book.journal = null;
       await vault.save(book.encode());
     } catch (_) {
@@ -144,6 +153,7 @@ class Transaction {
         if (before != null &&
             newLogin.identity == Login.parse(before).identity) {
           synchronize(book, newLogin);
+          record(actual);
           book.journal = null;
           await vault.save(book.encode());
           return;
@@ -151,6 +161,7 @@ class Transaction {
       }
       await home.install(vault.root, actual, before);
     }
+    record(before);
     book.journal = null;
     await vault.save(book.encode());
   }
@@ -208,6 +219,7 @@ class Transaction {
           'target': book.match(login)!.id,
         };
       }
+      record(raw);
       book.journal = null;
       await vault.save(book.encode());
     }

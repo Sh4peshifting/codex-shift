@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../platform/private_files.dart';
+import '../usage/history.dart';
 import '../vault/envelope.dart';
 
 const badLogin = Problem('仅支持完整的个人 ChatGPT 登录文件，身份或格式无法确认');
@@ -166,6 +167,7 @@ class Library {
   String? home;
   Json? journal;
   Json? undo;
+  UsageHistory history = UsageHistory();
   factory Library.decode(Json json) {
     if (!json.keys.toSet().containsAll(['accounts', 'home', 'journal'])) {
       throw invalid;
@@ -178,6 +180,7 @@ class Library {
       throw invalid;
     }
     final book = Library(rows, json['home'], json['journal']);
+    book.history = UsageHistory.decode(json['usage']);
     book.undo = json['undo'];
     if (book.undo case final Json undo) {
       if (undo['home'] is! String ||
@@ -194,6 +197,7 @@ class Library {
     'home': home,
     'journal': journal,
     'undo': undo,
+    'usage': history.encode(),
   };
   AccountEntry? match(Login? login) =>
       rows.where((r) => r.login.identity == login?.identity).firstOrNull;
