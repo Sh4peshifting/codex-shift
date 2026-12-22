@@ -21,28 +21,32 @@ class Preferences extends ChangeNotifier {
   Future<void> _writes = Future.value();
   Future<void> get pending => _writes;
 
-  static Preferences fromArgs(List<String> args) {
-    var base = File(Platform.resolvedExecutable).parent;
-    if (Platform.isMacOS) {
-      base = Directory(
-        path.join(
-          Platform.environment['HOME']!,
-          'Library',
-          'Application Support',
-          'Codex Shift',
-        ),
-      );
+  static List<String> arguments(List<String> args) {
+    final raw = Platform.environment['CODEX_SHIFT_ARGS'];
+    if (!Platform.isMacOS || raw == null) return args;
+    return (jsonDecode(raw) as List).cast<String>();
+  }
+
+  static Directory get program => Directory(
+    Platform.environment['CODEX_SHIFT_DIR'] ??
+        File(Platform.resolvedExecutable).parent.path,
+  );
+
+  static Preferences fromArgs(List<String> input) {
+    final args = arguments(input);
+    final index = args.indexWhere(
+      (arg) => arg == '--data-dir' || arg.startsWith('--data-dir='),
+    );
+    if (index < 0) {
+      return Preferences(Directory(path.join(program.path, 'codex-shift-data')));
     }
-    final index = args.indexOf('--data-dir');
-    if (index >= 0 &&
-        (index + 1 >= args.length || args[index + 1].trim().isEmpty)) {
+    final value = args[index] == '--data-dir'
+        ? args.elementAtOrNull(index + 1)
+        : args[index].substring('--data-dir='.length);
+    if (value == null || value.trim().isEmpty || value.startsWith('--')) {
       return Preferences()..temporary = true;
     }
-    return Preferences(
-      Directory(
-        index >= 0 ? args[index + 1] : path.join(base.path, 'codex-shift-data'),
-      ),
-    );
+    return Preferences(Directory(value).absolute);
   }
 
   File get _file => File(path.join(directory!.path, 'preferences.json'));
