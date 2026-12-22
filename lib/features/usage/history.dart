@@ -18,7 +18,9 @@ class UsageHistory {
         _changes.add((_verified + 1, null));
       }
       _changes.add((at, id));
-      if (_changes.length > 4096) _changes.removeRange(0, _changes.length - 4096);
+      if (_changes.length > 4096) {
+        _changes.removeRange(0, _changes.length - 4096);
+      }
     }
     _verified = at;
     return last != id;

@@ -108,7 +108,9 @@ class UsageReader {
         onSample!(sample, user, space);
       } else {
         final prior = _latest[(limit, key)];
-        if (prior == null || prior.at.isBefore(at)) _latest[(limit, key)] = sample;
+        if (prior == null || prior.at.isBefore(at)) {
+          _latest[(limit, key)] = sample;
+        }
       }
     }
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
@@ -44,7 +45,9 @@ ScanResult _scan(String root, Map<String, Cursor> previous,
       folders.add(path);
       for (final entry in Directory(path).listSync(followLinks: false)) {
         if (entry is Directory) pending.add(entry.path);
-        if (entry is! File || p.extension(entry.path).toLowerCase() != '.jsonl') continue;
+        if (entry is! File || p.extension(entry.path).toLowerCase() != '.jsonl') {
+          continue;
+        }
         try {
           final stat = entry.statSync();
           final prior = previous[entry.path];
@@ -80,7 +83,7 @@ int _read(File file, int start, int end, UsageReader reader) {
   try {
     handle.setPositionSync(start);
     while (position < end) {
-      final bytes = handle.readSync((end - position).clamp(1, 65536));
+      final bytes = handle.readSync(min(end - position, 65536));
       if (bytes.isEmpty) break;
       for (final byte in bytes) {
         position++;
@@ -122,7 +125,9 @@ class SessionMonitor {
       }
     }
     for (final path in result.folders) {
-      if (_subscriptions.containsKey(path) || _subscriptions.length >= 512) continue;
+      if (_subscriptions.containsKey(path) || _subscriptions.length >= 512) {
+        continue;
+      }
       try {
         _subscriptions[path] = Directory(path).watch(
           events: FileSystemEvent.create | FileSystemEvent.delete |

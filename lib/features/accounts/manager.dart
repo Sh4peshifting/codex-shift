@@ -210,7 +210,7 @@ class Manager extends ChangeNotifier {
       return false;
     }
     if (title == null) _background = Completer<void>();
-    _revision++;
+    if (title != null) _revision++;
     busy = true;
     operation = title;
     if (title != null) {
@@ -359,6 +359,7 @@ class Manager extends ChangeNotifier {
       final live = raw == null ? null : Login.parse(raw);
       _current = book.match(live)?.id;
       final changedOwner = book.history.observe(_current, DateTime.now());
+      if (changedOwner) _revision++;
       if ((live != null && Transaction.synchronize(book, live)) || changedOwner) {
         if (await readSmall(tx.home.auth) != raw) {
           throw changed;
