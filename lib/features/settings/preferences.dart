@@ -4,10 +4,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 
+import '../../platform/private_files.dart';
+
 /// Non-sensitive UI preferences only. Profiles and session paths stay in memory.
 class Preferences extends ChangeNotifier {
   Preferences([this.directory]);
-  final Directory? directory;
+  Directory? directory;
+  File? pointer;
+  String? _original;
+  bool moving = false;
+  bool get canMove => !_readOnly && pointer != null && !moving;
   ThemeMode theme = ThemeMode.system;
   bool keepInTray = true;
   bool temporary = false;
@@ -32,13 +38,15 @@ class Preferences extends ChangeNotifier {
         File(Platform.resolvedExecutable).parent.path,
   );
 
-  static Preferences fromArgs(List<String> input) {
+  static Preferences fromArgs(List<String> input, {Directory? base}) {
     final args = arguments(input);
     final index = args.indexWhere(
       (arg) => arg == '--data-dir' || arg.startsWith('--data-dir='),
     );
     if (index < 0) {
-      return Preferences(Directory(path.join(program.path, 'codex-shift-data')));
+      final dir = base ?? program;
+      return Preferences(Directory(path.join(dir.path, 'codex-shift-data')))
+        ..pointer = File(path.join(dir.path, 'codex-shift.local.json'));
     }
     final value = args[index] == '--data-dir'
         ? args.elementAtOrNull(index + 1)
@@ -47,6 +55,59 @@ class Preferences extends ChangeNotifier {
       return Preferences()..temporary = true;
     }
     return Preferences(Directory(value).absolute);
+  }
+
+  Future<void> prepare({Directory? home}) async {
+    final file = pointer;
+    if (file != null) {
+      _original = await readSmall(file, limit: 16384);
+      if (_original != null) {
+        final data = jsonDecode(_original!);
+        if (data['version'] != 1 || !path.isAbsolute(data['directory'])) throw unsafe;
+        directory = Directory(data['directory']);
+        if (!await directory!.exists()) throw unsafe;
+      }
+    }
+    final root = directory;
+    if (root == null) throw unsafe;
+    await _checkPath();
+    if (home != null) {
+      final a = path.normalize(root.absolute.path);
+      final b = path.normalize(home.absolute.path);
+      if (path.equals(a,b) || path.isWithin(a,b) || path.isWithin(b,a)) throw unsafe;
+    }
+    if (!await root.exists()) {
+      await root.create(recursive: true);
+      await protect(root);
+    }
+    await canonical(root);
+    final probe = await root.createTemp('.probe-');
+    await probe.delete();
+    await load();
+  }
+
+  Future<void> relocate(Directory target, Future<void> Function() copy) async {
+    if (!canMove) throw unsafe;
+    moving = true;
+    notifyListeners();
+    try {
+      await pending;
+      if (temporary || await readSmall(pointer!, limit: 16384) != _original) throw changed;
+      final old = await readSmall(_file, limit: 4096);
+      await copy();
+      if (old != null) {
+        final destination = File(path.join(target.path, 'preferences.json'));
+        await replaceFile(destination, null, old, protectedParent: true);
+      }
+      if (await readSmall(_file, limit: 4096) != old) throw changed;
+      final raw = jsonEncode({'version': 1, 'directory': target.path});
+      await replaceFile(pointer!, _original, raw);
+      _original = raw;
+      directory = target;
+    } finally {
+      moving = false;
+      notifyListeners();
+    }
   }
 
   File get _file => File(path.join(directory!.path, 'preferences.json'));
@@ -78,6 +139,7 @@ class Preferences extends ChangeNotifier {
   }
 
   void update({ThemeMode? mode, bool? tray}) {
+    if (moving) return;
     theme = mode ?? theme;
     keepInTray = tray ?? keepInTray;
     notifyListeners();

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'app/shift_app.dart';
@@ -20,20 +21,39 @@ Future<void> main(List<String> args) async {
     await WidgetsBinding.instance.endOfFrame;
     exit(settings.directory?.path == expected ? 23 : 24);
   }
-  await settings.load();
-  final root = settings.directory;
-  if (root == null) {
-    runApp(
-      const MaterialApp(
-        home: Scaffold(body: Center(child: Text('请为 --data-dir 指定有效目录'))),
+  await start(settings);
+}
+
+Future<void> start(Preferences settings) async {
+  final home = defaultHome(Platform.environment, windows: Platform.isWindows);
+  try {
+    await settings.prepare(home: home);
+  } catch (_) {
+    runApp(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('数据目录不可用，请检查权限或通过 --data-dir 指定可写目录'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  final path = await getDirectoryPath(confirmButtonText: '使用此数据目录');
+                  if (path != null) await start(Preferences(Directory(path)));
+                },
+                icon: const Icon(Icons.folder_open),
+                label: const Text('选择本次使用的数据目录'),
+              ),
+              TextButton(onPressed: () => start(settings), child: const Text('重试')),
+            ],
+          ),
+        ),
       ),
-    );
+    ));
     return;
   }
-  final manager = Manager(
-    Vault(root, SystemKeys()),
-    suggestedHome: defaultHome(Platform.environment, windows: Platform.isWindows),
-  );
+  final manager = Manager(Vault(settings.directory!, SystemKeys()), suggestedHome: home);
   await manager.initialize();
   await DesktopTray(manager, settings).start();
   runApp(ShiftApp(Workspace(), settings, manager: manager));

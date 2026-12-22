@@ -1,9 +1,13 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
 import '../accounts/manager.dart';
 import '../accounts/vault_dialogs.dart';
 import '../accounts/workspace.dart';
+import '../vault/envelope.dart';
 import 'preferences.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -11,6 +15,31 @@ class SettingsPage extends StatelessWidget {
   final Manager? manager;
   final Preferences settings;
   final Workspace accounts;
+
+  Future<void> move(BuildContext context) async {
+    final m = manager!;
+    if (m.mode != null && !m.opened) {
+      notice(context, '请先解锁凭证库');
+      return;
+    }
+    try {
+      final path = await getDirectoryPath(confirmButtonText: '选择存储位置');
+      if (!context.mounted || path == null) return;
+      if (!await confirm(context, '迁移数据并使用新目录？',
+          '将在所选位置新建 codex-shift-data。原目录保留备份。'
+          '${m.mode == StorageMode.plain ? '明文副本包含可直接使用的登录凭证。' : ''}',
+          '复制并切换') || !context.mounted) return;
+      String? password;
+      if (m.mode == StorageMode.password) {
+        password = await prompt(context, '验证原密码', secret: true);
+        if (password == null) return;
+      }
+      final ok = await m.relocate(settings, Directory(path), password: password);
+      if (context.mounted) notice(context, ok ? '已使用新目录，原目录已保留' : m.error ?? '迁移未完成');
+    } catch (_) {
+      if (context.mounted) notice(context, '无法选择目录，可用 --data-dir 指定路径');
+    }
+  }
 
   Future<void> clear(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -74,6 +103,16 @@ class SettingsPage extends StatelessWidget {
                   ? (v) => settings.update(tray: v)
                   : null,
             ),
+            if (manager != null && settings.directory != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('应用数据目录'),
+                subtitle: Text(settings.moving ? '正在迁移' : settings.pointer == null ? '本次指定目录' : '配置与凭证库'),
+                trailing: settings.canMove ? TextButton(
+                  onPressed: () => move(context), child: const Text('更改位置'),
+                ) : null,
+              ),
             if (settings.temporary)
               Text(
                 '设置无法写入，仅本次运行有效。可通过 --data-dir 指定目录。',
