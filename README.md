@@ -2,32 +2,34 @@
 
 Codex Shift 是一款使用 Flutter 和 Material Design 3 开发的桌面工具，目标是在多个 Codex 账号之间快速切换，同时保留本地项目列表、聊天记录和可共用的设置。
 
-**0.2.0 预览版**支持本地 ChatGPT 登录文件的保存、切换、撤销和官方重新授权。首次试用请先选择“查看示例账号”。真实切换会更改所选 Codex 状态目录的 `auth.json`，请先保存工作并退出所有使用这一登录的程序。
+**0.3.0 预览版**支持本地 ChatGPT 登录文件的保存、切换、撤销和官方重新授权。首次试用请先选择“查看示例账号”。真实切换会更改所选 Codex 状态目录的 `auth.json`，请先保存工作并退出所有使用这一登录的程序。
 
 ## 下载与试用
 
-打开 [Desktop 构建记录](https://github.com/Sh4peshifting/codex-shift/actions/workflows/desktop.yml)，选择最近一次成功的 `main` 构建，从 Artifacts 下载对应系统的 `codex-shift-*`。解开外层压缩包可见平台归档及 `SHA256SUMS`。当前提供未签名的测试包，尚未完成单文件封装。
+打开 [Desktop 构建记录](https://github.com/Sh4peshifting/codex-shift/actions/workflows/desktop.yml)，选择最近一次成功的 `main` 构建，从 Artifacts 下载对应系统的 `codex-shift-*`。解开外层压缩包可见单个可执行文件和 `SHA256SUMS`。只需保留可执行文件即可启动。启动时自动展开运行库，退出时清理。预览版没有发行者签名或公证。
 
 | 平台 | 启动 |
 | --- | --- |
-| Windows x64 | 完整解压内层 ZIP，保留 DLL 和 data 目录，运行 `codex_shift.exe` |
-| macOS | 解压内层 ZIP，打开 `Codex Shift.app`。系统安全策略可能阻止未公证应用运行 |
-| Linux x64 | 解开 tar.gz，保留 lib 和 data 目录，运行 `./codex_shift`。需要 GTK 3、Ayatana AppIndicator、libsecret 和可用的中文字体。系统密钥模式需要已解锁的 Secret Service |
+| Windows x64 | 双击 `CodexShift.exe`。首次运行可能出现 SmartScreen 提示 |
+| macOS 通用版 | 打开 `CodexShift`。Finder 可能同时打开终端，系统安全策略可能阻止未公证应用运行 |
+| Linux x64 | 双击 `CodexShift` 或运行 `./CodexShift`。需要 GTK 3、Ayatana AppIndicator、libsecret 和可用的中文字体。系统密钥模式需要已解锁的 Secret Service |
+
+Actions 下载可能丢失 Unix 可执行权限。macOS 和 Linux 可在文件属性中允许执行，或在程序目录运行 `chmod +x CodexShift`。部分文件管理器会要求选择“运行”。
 
 ## 首次切换
 
 1. 在“账号”页点击“添加账号”，选择[凭证保存模式](docs/product.md#凭证保存模式)。推荐使用系统密钥。密码模式需自行保管密码。明文模式下，能读取目录的人可能直接使用其中所有账号。
-2. 选择“保存当前登录”，通过系统选择器指定自己的 `CODEX_HOME`。仅支持明确设为 `cli_auth_credentials_store = "file"` 的非托管环境。存在同名文件不代表实际使用该后端。程序不会替你改写 Codex 设置。
+2. 选择“保存当前登录”，优先用已连接目录，其次用 `CODEX_HOME`，默认使用当前用户的 `.codex`。支持未指定或显式设为 `file` 的凭证后端。其他后端与受限制环境会停止切换。程序不会替你改写 Codex 设置。
 3. 再次添加，选择本地 ChatGPT 登录 JSON、官方 CLI 或桌面授权。只导入自己有权使用的文件。建议先保存两个别名不同的账号。用户与工作区须同时匹配，重复账号请从详情更新。
 4. 在账号页或托盘选择目标，按提示关闭 Codex、相关 CLI 和扩展，确认切换后重新打开 Codex。可在账号页“撤销上次切换”。如果检测到文件已被其他程序改动，请先核对，勿直接删除凭证库或恢复文件。
 5. 若 Codex 明确提示无法刷新，在详情选择“更新或重新授权”。Windows 和 Linux 可选择可信的官方 `codex.exe` 或 `codex` 二进制文件，在临时目录中完成浏览器登录。桌面授权需手动打开官方客户端，登录后再次退出并返回此处选择保留或恢复。macOS 保留应用沙盒，使用桌面授权或文件导入，重启后可能需要重新选择目录。
 
 ## 数据与恢复
 
-- 默认数据目录为程序旁的 `codex-shift-data/`，macOS 默认使用应用容器内的 `Library/Application Support/Codex Shift/codex-shift-data/`。可用 `--data-dir <目录>` 指定其他可访问目录。目录切换不会自动迁移旧数据。
+- 默认在原程序旁创建 `codex-shift-data/`。设置 → 应用数据目录 → 更改位置会在所选文件夹下新建同名目录。迁移后保留原目录，请妥善保护备份。程序旁的 `codex-shift.local.json` 只记录版本和目录。用 `--data-dir "指定的完整数据目录"` 可仅为本次启动指定位置，优先于目录指针。macOS 沙盒可能需要每次通过选择器授权目录。升级前请保留旧数据目录和指针。
 - 账号页可锁定凭证库，锁定后不再监听、同步和切换。设置页可更改保存模式。核实新库后清理 `shift-vault/prior.json`。若保留明文旧库或外部备份，新模式不会保护这些旧副本。
 - 若切换中断，解锁后先按提示恢复。若处于桌面授权中，可继续保存或取消并恢复。切换前后请勿并行启动其他凭证管理工具。详见[实现边界与恢复](docs/architecture.md)。
-- 在“用量”页选择本地会话 `.jsonl`。仅读取末尾 4 MiB 内不超过 256 KiB 的完整行。无法确认实际使用者的快照统一标为“未知账号”。关闭文件即清空视图。
+- 用量页自动递归扫描并监听已连接目录下的 `sessions/`。按事件时间与已确认的切换历史匹配，保留各账号各窗口最近的快照和更新时间。过去没有身份依据的记录单列为“未知账号”。手动选取单份 JSONL 可独立预览末尾 4 MiB。账号详情的眼睛按钮可临时显示邮箱和工作区。
 - 默认关闭窗口后保留在托盘，可在设置中关闭这个选项。托盘不可用时关闭即退出。演示空间独立于真实凭证库，退出即清空。
 
 ## 数据边界

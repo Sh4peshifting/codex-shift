@@ -1,8 +1,8 @@
 # 架构与凭证安全
 
-## 0.2 实现边界与恢复
+## 0.3 实现边界与恢复
 
-- 主窗口和托盘共用 `Manager`。真实账号从 `Vault` 解锁后按需解析，只向界面提供别名、脱敏身份、工作区尾号、套餐、同步来源和到期时间。示例页仍使用独立的内存 `Workspace`。
+- 主窗口和托盘共用 `Manager`。真实账号从 `Vault` 解锁后按需解析，身份信息默认脱敏。仅在选中账号详情中可主动展开邮箱和工作区。示例页仍使用独立的内存 `Workspace`。
 - 参考 [AuthDotJson](https://github.com/openai/codex/blob/8e4a263c180f1807d9a14dd77e468e9e52d43794/codex-rs/login/src/auth/storage.rs) 与 [TokenData](https://github.com/openai/codex/blob/8e4a263c180f1807d9a14dd77e468e9e52d43794/codex-rs/login/src/token_data.rs)。只支持可解析且身份一致的 ChatGPT 文件登录。拒绝 API Key、代理身份和无法确认工作区的记录。JWT 仅在本地读取声明，不做服务器身份认证，不能识别全部伪造或撤销情形。请只使用自己的可信来源。
 - 应用私有子目录 `shift-vault` 存放一个按库封装的 `vault.json`。系统模式通过 flutter_secure_storage 保存独立随机主密钥，macOS 使用不跨应用共享的钥匙串。密码模式使用 Argon2id（19 MiB、2 次、并行度 1、16 字节随机盐）包装随机主密钥。两种模式都使用 cryptography 的 AES-256-GCM，库头作为关联数据。明文库只能在单独确认后创建。转换通过新文件校验、原子替换和保留旧库实现，不使用目录指针。旧库确认清理前不能再次转换。
 - 事务按凭证库、Codex 目录顺序获取 `.codex-shift.lock`。该锁只协调本工具的实例。进程检查按系统提供的可执行文件名保守判断，无法识别全部自定义包装程序或动态配置覆盖。必须由用户核对官方后端及组织策略、退出客户端和扩展。无法确定安全条件时中止，不强杀、不自动重启。检查和替换并非针对外部写入者的系统级比较交换，切换过程中请勿启动其他客户端。
@@ -11,7 +11,13 @@
 - CLI 在 Windows 和 Linux 上由用户指定可信二进制，使用独立临时目录，关闭输出展示，超时或取消时终止本次子进程。桌面端由用户手动启动和退出，凭证库保留待完成状态，可跨重启继续或取消。macOS 保留 App Sandbox，重新选择系统授权目录可恢复访问，系统若限制子进程或进程枚举则停止相关操作。
 - CI 通过模拟密钥存储、伪造的 CLI 进程、合成登录与隔离文件系统验证流程。真实系统钥匙串、桌面端授权、客户端兼容性和异常断电仍需实机验证。下文为目标设计，含尚未实现的自动化和平台适配。
 
-用量页经系统选择器只读单份 JSONL，不记录文件路径与会话内容。解析器以 [Codex 协议快照 e966c45](https://github.com/openai/codex/blob/e966c45a168c2f849f4341edd1a5fde1fe09f99d/codex-rs/protocol/src/protocol.rs) 为参考，使用合成事件测试。兼容范围仅限 `event_msg` 中 `token_count.rate_limits` 对应的结构。尚未验证具体桌面版本，也未实现自动扫描、游标和账号归属。
+默认目录依次使用已连接目录、环境变量 `CODEX_HOME`、当前用户目录下的 `.codex`。依据 [Codex 配置架构 f504e58](https://github.com/openai/codex/blob/f504e58e685908bba4a41d322f07b94ffea2e6fe/codex-rs/core/config.schema.json)，无配置文件或缺少凭证后端时采用 file。发现冲突配置、受管文件或语法损坏时停止。Windows 的 `codex-windows-sandbox-service.exe` 等已知辅助程序、Linux 的 `codex-linux-sandbox` 和 macOS 的 `sandbox-exec` 本身不阻止切换。桌面程序、CLI、app-server 和名称匹配的未知 Codex 进程仍会阻止写入。
+
+用量页在凭证库解锁且目录可用时自动扫描，也支持只读预览单份 JSONL。解析器以 [Codex 协议快照 e966c45](https://github.com/openai/codex/blob/e966c45a168c2f849f4341edd1a5fde1fe09f99d/codex-rs/protocol/src/protocol.rs) 为参考，使用合成事件测试。兼容范围仅限 `event_msg` 中 `token_count.rate_limits` 对应的结构。尚未用真实桌面会话验收。
+
+- 后台递归遍历 `sessions`，不跟随链接。按文件大小与修改时间跳过未变文件，内存游标停在最后一个换行符之后，截短后重新读。单行限制 256 KiB。监听最多 512 个目录，750 ms 合并事件，每 45 秒补查。锁库后取消监听并丢弃迟到结果。
+- 切换准备时进入未知区间，提交、撤销、授权完成和恢复时记录确认的身份。保留最近 4096 个边界。发现外部换号时，上一次确认至本次确认之间保留空档。按事件时间二分查找区间，显式身份冲突进入未知组。首个区间之前的无身份事件也归未知。无法发现两次核对之间换号又换回的情况。
+- 每个账号按限制类型和窗口保留最后一次采集值，包括非当前账号。记录随凭证库保存，删除账号清理对应数据，换用其他 Codex 目录清空旧时间线。手动预览只读文件末尾 4 MiB，独立于自动归属。
 
 ## 目录与依赖
 
