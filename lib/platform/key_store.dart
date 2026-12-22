@@ -8,11 +8,12 @@ class SystemKeys implements KeyStore {
   );
 
   @override
-  Future<String?> read(String id)=>_store.read(key:'codex_shift_v1_$id');
+  Future<String?> read(String id) => _store.read(key: 'codex_shift_v1_$id');
 
   @override
-  Future<void> store(String id,String key)=>_store.write(key:'codex_shift_v1_$id',value:key);
+  Future<void> store(String id, String key) =>
+      _store.write(key: 'codex_shift_v1_$id', value: key);
 
   @override
-  Future<void> remove(String id)=>_store.delete(key:'codex_shift_v1_$id');
+  Future<void> remove(String id) => _store.delete(key: 'codex_shift_v1_$id');
 }

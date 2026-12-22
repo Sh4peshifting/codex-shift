@@ -6,128 +6,180 @@ import '../accounts/login.dart';
 import '../vault/envelope.dart';
 import '../vault/vault.dart';
 
-const recoveryNeeded=Problem('有未完成的操作。请先关闭 Codex 并处理恢复');
-const externalWrite=Problem('检测到其他版本，已保留现场和恢复副本。请核对后再恢复');
-const stale=Problem('当前文件比已保存记录更旧，已阻止覆盖。请核对后重新授权');
+const recoveryNeeded = Problem('有未完成的操作。请先关闭 Codex 并处理恢复');
+const externalWrite = Problem('检测到其他版本，已保留现场和恢复副本。请核对后再恢复');
+const stale = Problem('当前文件比已保存记录更旧，已阻止覆盖。请核对后重新授权');
 
 /// Caller holds both vault and home locks. No Codex process is terminated.
 class Transaction {
-  Transaction(this.vault,this.home,this.book,{this.checkpoint});
+  Transaction(this.vault, this.home, this.book, {this.checkpoint});
   final Vault vault;
   final CodexHome home;
   final Library book;
   final Future<void> Function()? checkpoint;
 
   Future<String?> snapshot() async {
-    if(book.journal!=null) { throw recoveryNeeded; }
+    if (book.journal != null) {
+      throw recoveryNeeded;
+    }
     await home.stopped();
-    final before=await home.stable();
-    if(before!=null) synchronize(book,Login.parse(before));
+    final before = await home.stable();
+    if (before != null) synchronize(book, Login.parse(before));
     return before;
   }
 
-  static bool synchronize(Library book,Login fresh){
-    final row=book.match(fresh);
-    if(row==null || row.login.raw==fresh.raw) { return false; }
-    final old=row.login.refreshed;
-    if(old!=null && (fresh.refreshed==null || fresh.refreshed!.isBefore(old))) { throw stale; }
-    row.replace(fresh,'Codex 同步');
+  static bool synchronize(Library book, Login fresh) {
+    final row = book.match(fresh);
+    if (row == null || row.login.raw == fresh.raw) {
+      return false;
+    }
+    final old = row.login.refreshed;
+    if (old != null &&
+        (fresh.refreshed == null || fresh.refreshed!.isBefore(old))) {
+      throw stale;
+    }
+    row.replace(fresh, 'Codex 同步');
     return true;
   }
 
   Future<void> activate(String id) async {
-    final before=await snapshot();
-    final target=book.byId(id).login.raw;
-    if(before==target) {
+    final before = await snapshot();
+    final target = book.byId(id).login.raw;
+    if (before == target) {
       await vault.save(book.encode());
       return;
     }
-    await replace(before,target);
+    await replace(before, target);
   }
 
-  Future<void> replace(String? before,String? next,{void Function()? commit,bool desktop=false}) async {
-    if(book.journal!=null) { throw recoveryNeeded; }
-    final marker=<String,dynamic>{
-      'kind': desktop?'desktop':'switch',
-      'before':before,'after':next,'home':book.home,
+  Future<void> replace(
+    String? before,
+    String? next, {
+    void Function()? commit,
+    bool desktop = false,
+  }) async {
+    if (book.journal != null) {
+      throw recoveryNeeded;
+    }
+    final marker = <String, dynamic>{
+      'kind': desktop ? 'desktop' : 'switch',
+      'before': before,
+      'after': next,
+      'home': book.home,
     };
-    book.journal=marker;
+    book.journal = marker;
     await vault.save(book.encode());
-    try{
-      await home.install(vault.root,before,next);
+    try {
+      await home.install(vault.root, before, next);
       await checkpoint?.call();
-      if(await home.stable()!=next) { throw externalWrite; }
-      if(desktop) { return; }
+      if (await home.stable() != next) {
+        throw externalWrite;
+      }
+      if (desktop) {
+        return;
+      }
       commit?.call();
-      book.journal=null;
+      book.journal = null;
       await vault.save(book.encode());
     } catch (_) {
-      final original=Library.decode(await vault.read());
-      await Transaction(vault,home,original).recover();
+      final original = Library.decode(await vault.read());
+      await Transaction(vault, home, original).recover();
       rethrow;
     }
   }
 
-  Future<void> recover({bool discardDesktopLogin=false}) async {
-    final marker=book.journal;
-    if(marker==null) { return; }
-    if(marker['home']!=book.home || !['desktop','switch'].contains(marker['kind']) ||
-        !marker.containsKey('before') || !marker.containsKey('after')) { throw invalid; }
-    final before=marker['before'] as String?;
-    final after=marker['after'] as String?;
-    if(before!=null) Login.parse(before);
-    if(after!=null) Login.parse(after);
+  Future<void> recover({bool discardDesktopLogin = false}) async {
+    final marker = book.journal;
+    if (marker == null) {
+      return;
+    }
+    if (marker['home'] != book.home ||
+        !['desktop', 'switch'].contains(marker['kind']) ||
+        !marker.containsKey('before') ||
+        !marker.containsKey('after')) {
+      throw invalid;
+    }
+    final before = marker['before'] as String?;
+    final after = marker['after'] as String?;
+    if (before != null) Login.parse(before);
+    if (after != null) Login.parse(after);
     await home.stopped();
-    final actual=await home.stable();
-    if(actual!=before){
-      if(actual!=after){
-        if(marker['kind']!='desktop' || !discardDesktopLogin || actual==null) { throw externalWrite; }
-        final newLogin=Login.parse(actual);
-        if(before!=null && newLogin.identity==Login.parse(before).identity){
-          synchronize(book,newLogin);
-          book.journal=null;
+    final actual = await home.stable();
+    if (actual != before) {
+      if (actual != after) {
+        if (marker['kind'] != 'desktop' ||
+            !discardDesktopLogin ||
+            actual == null) {
+          throw externalWrite;
+        }
+        final newLogin = Login.parse(actual);
+        if (before != null &&
+            newLogin.identity == Login.parse(before).identity) {
+          synchronize(book, newLogin);
+          book.journal = null;
           await vault.save(book.encode());
           return;
         }
       }
-      await home.install(vault.root,actual,before);
+      await home.install(vault.root, actual, before);
     }
-    book.journal=null;
+    book.journal = null;
     await vault.save(book.encode());
   }
 
   Future<void> startDesktop() async {
-    final before=await snapshot();
-    await replace(before,null,desktop:true);
+    final before = await snapshot();
+    await replace(before, null, desktop: true);
   }
 
-  Future<void> finishDesktop(String name,String? expected,{required bool keep}) async {
-    final marker=book.journal;
-    if(marker==null || marker['kind']!='desktop' || marker['home']!=book.home) { throw recoveryNeeded; }
-    await home.stopped();
-    final raw=await home.stable();
-    if(raw==null) { throw const Problem('尚未发现新的官方登录，请完成登录并退出 Codex'); }
-    final login=Login.parse(raw);
-    final old=marker['before'] as String?;
-    if(expected==null) {
-      book.add(login,name,'桌面授权');
-    } else {
-      book.byId(expected).replace(login,'桌面授权');
+  Future<void> finishDesktop(
+    String name,
+    String? expected, {
+    required bool keep,
+  }) async {
+    final marker = book.journal;
+    if (marker == null ||
+        marker['kind'] != 'desktop' ||
+        marker['home'] != book.home) {
+      throw recoveryNeeded;
     }
-    if(!keep && (old==null || Login.parse(old).identity!=login.identity)){
+    await home.stopped();
+    final raw = await home.stable();
+    if (raw == null) {
+      throw const Problem('尚未发现新的官方登录，请完成登录并退出 Codex');
+    }
+    final login = Login.parse(raw);
+    final old = marker['before'] as String?;
+    if (expected == null) {
+      book.add(login, name, '桌面授权');
+    } else {
+      book.byId(expected).replace(login, '桌面授权');
+    }
+    if (!keep && (old == null || Login.parse(old).identity != login.identity)) {
       // Persist the new record before removing it from the active location.
-      book.journal={'kind':'switch','before':old,'after':raw,'home':book.home};
+      book.journal = {
+        'kind': 'switch',
+        'before': old,
+        'after': raw,
+        'home': book.home,
+      };
       await vault.save(book.encode());
       await recover();
     } else {
-      if(await home.stable()!=raw) { throw externalWrite; }
-      book.journal=null;
+      if (await home.stable() != raw) {
+        throw externalWrite;
+      }
+      book.journal = null;
       await vault.save(book.encode());
     }
   }
 }
 
-Future<T> inHome<T>(Directory data,CodexHome home,Future<T> Function() run) async {
+Future<T> inHome<T>(
+  Directory data,
+  CodexHome home,
+  Future<T> Function() run,
+) async {
   await home.verify(data);
-  return withFileLock(home.dir,run);
+  return withFileLock(home.dir, run);
 }
