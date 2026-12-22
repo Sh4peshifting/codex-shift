@@ -1,0 +1,36 @@
+# Local Codex state and portable application data
+.codex/
+codex-shift-data/
+codex-shift.local.json
+auth.json
+auth.json.*
+*.auth.json
+sessions/
+archived_sessions/
+*.jsonl
+*.sqlite*
+*.db
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Flutter and Dart (keep the application pubspec.lock)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub/
+.pub-cache/
+**/flutter/ephemeral/
+/build/
+/coverage/
+/dist/
+
+# Editors and operating systems
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
