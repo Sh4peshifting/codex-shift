@@ -13,319 +13,421 @@ import '../vault/vault.dart';
 import 'login.dart';
 
 class AccountView {
-  AccountView(AccountEntry row,this.active):
-    id=row.id,name=row.name,mask=row.login.mask,workspace=row.login.workspace,
-    plan=row.login.plan,updated=row.updated.toLocal(),source=row.source,
-    expiry=row.login.expiry?.toLocal();
-  final String id,name,mask,workspace,plan,source;
+  AccountView(AccountEntry row, this.active)
+    : id = row.id,
+      name = row.name,
+      mask = row.login.mask,
+      workspace = row.login.workspace,
+      plan = row.login.plan,
+      updated = row.updated.toLocal(),
+      source = row.source,
+      expiry = row.login.expiry?.toLocal();
+  final String id, name, mask, workspace, plan, source;
   final DateTime updated;
   final DateTime? expiry;
   final bool active;
-  bool get pending=>expiry==null || !expiry!.isAfter(DateTime.now());
+  bool get pending => expiry == null || !expiry!.isAfter(DateTime.now());
 }
 
 class Manager extends ChangeNotifier {
-  Manager(this._vault,{this.makeHome=_home});
+  Manager(this._vault, {this.makeHome = _home});
   final Vault _vault;
-  static CodexHome _home(Directory dir)=>CodexHome(dir);
+  static CodexHome _home(Directory dir) => CodexHome(dir);
   final CodexHome Function(Directory) makeHome;
-  StorageMode? mode,previous;
-  bool get opened=>_vault.mode!=null;
-  bool busy=false;
-  String? error,folder,operation;
+  StorageMode? mode, previous;
+  bool get opened => _vault.mode != null;
+  bool busy = false;
+  String? error, folder, operation;
   String? _recovery;
-  bool get recovering=>_recovery!=null;
-  bool get desktop=>_recovery=='desktop';
-  List<AccountView> rows=const [];
+  bool get recovering => _recovery != null;
+  bool get desktop => _recovery == 'desktop';
+  bool canUndo = false;
+  String? expectedLogin;
+  List<AccountView> rows = const [];
   OfficialLogin? _login;
-  bool get authorizing=>_login!=null;
-  void cancel()=>_login?.cancel();
+  bool get authorizing => _login != null;
+  void cancel() => _login?.cancel();
   String? _current;
-  Timer? _debounce,_periodic;
+  Timer? _debounce, _periodic;
   StreamSubscription<FileSystemEvent>? _events;
   String? _watching;
-  bool _closed=false;
+  bool _closed = false;
   Future<void> Function(AccountView)? requestSwitch;
 
   Future<void> initialize() async {
     try {
-      mode=await _vault.inspect();
-      if(mode==StorageMode.system) await unlock();
-    } catch (_) {error=invalid.message;}
+      mode = await _vault.inspect();
+      if (mode == StorageMode.system) await unlock();
+    } catch (_) {
+      error = invalid.message;
+    }
     notifyListeners();
   }
 
-  void _stop(){
+  void _stop() {
     _periodic?.cancel();
     _debounce?.cancel();
     unawaited(_events?.cancel());
-    _events=null;
-    _watching=null;
+    _events = null;
+    _watching = null;
   }
 
-  void lock(){
-    if(busy) { return; }
+  void lock() {
+    if (busy) {
+      return;
+    }
     _stop();
     _vault.lock();
-    rows=const [];
-    _current=null;
-    _recovery=null;
-    folder=null;
-    previous=null;
-    error=null;
+    rows = const [];
+    _current = null;
+    _recovery = null;
+    canUndo=false;
+    expectedLogin=null;
+    folder = null;
+    previous = null;
+    error = null;
     notifyListeners();
   }
 
   @override
-  void dispose(){
-    _closed=true;
+  void dispose() {
+    _closed = true;
     cancel();
     _stop();
     _vault.lock();
     super.dispose();
   }
 
-  void _watch(){
-    final path=folder;
-    if(!opened || recovering || path==null) {
+  void _watch() {
+    final path = folder;
+    if (!opened || recovering || path == null) {
       _stop();
       return;
     }
-    if(path==_watching) { return; }
+    if (path == _watching) {
+      return;
+    }
     _stop();
-    _watching=path;
-    void scan(){
-      if(!_closed && !busy && opened && !recovering && path==folder) {
-        unawaited(sync(quiet:true));
+    _watching = path;
+    void scan() {
+      if (!_closed && !busy && opened && !recovering && path == folder) {
+        unawaited(sync(quiet: true));
       }
     }
-    _periodic=Timer.periodic(const Duration(seconds:45),(_)=>scan());
+
+    _periodic = Timer.periodic(const Duration(seconds: 45), (_) => scan());
     try {
-      _events=Directory(path).watch().listen((event){
-        if(p.basename(event.path)!='auth.json' &&
-          !(event is FileSystemMoveEvent && event.destination!=null && p.basename(event.destination!)=='auth.json')) { return; }
-        _debounce?.cancel();
-        _debounce=Timer(const Duration(milliseconds:450),scan);
-      },onError:(Object _){_watching=null;},onDone:(){_watching=null;});
-    } catch(_){_watching=null;}
+      _events = Directory(path).watch().listen(
+        (event) {
+          if (p.basename(event.path) != 'auth.json' &&
+              !(event is FileSystemMoveEvent &&
+                  event.destination != null &&
+                  p.basename(event.destination!) == 'auth.json')) {
+            return;
+          }
+          _debounce?.cancel();
+          _debounce = Timer(const Duration(milliseconds: 450), scan);
+        },
+        onError: (Object _) {
+          _watching = null;
+        },
+        onDone: () {
+          _watching = null;
+        },
+      );
+    } catch (_) {
+      _watching = null;
+    }
   }
 
   Future<void> _publish() async {
-    if(!opened) {
-      rows=const [];
-      _current=null;
-      folder=null;
+    if (!opened) {
+      rows = const [];
+      _current = null;
+      folder = null;
       return;
     }
-    final book=Library.decode(await _vault.read());
-    mode=_vault.mode;
-    previous=await _vault.previous();
-    folder=book.home;
-    _recovery=book.journal?['kind'];
-    final views=book.rows.map((r)=>AccountView(r,r.id==_current && !recovering)).toList();
-    rows=List.unmodifiable([...views.where((r)=>r.active),...views.where((r)=>!r.active)]);
+    final book = Library.decode(await _vault.read());
+    mode = _vault.mode;
+    previous = await _vault.previous();
+    folder = book.home;
+    _recovery = book.journal?['kind'];
+    expectedLogin = book.journal?['expected'];
+    canUndo = book.undo!=null && book.undo?['target']==_current && book.undo?['home']==folder;
+    final views = book.rows
+        .map((r) => AccountView(r, r.id == _current && !recovering))
+        .toList();
+    rows = List.unmodifiable([
+      ...views.where((r) => r.active),
+      ...views.where((r) => !r.active),
+    ]);
   }
 
-  Future<bool> _run(String? title,Future<void> Function() action) async {
-    if(busy || _closed) { return false; }
-    busy=true;
-    operation=title;
-    if(title!=null) {
-      error=null;
+  Future<bool> _run(String? title, Future<void> Function() action) async {
+    if (busy || _closed) {
+      return false;
+    }
+    busy = true;
+    operation = title;
+    if (title != null) {
+      error = null;
       notifyListeners();
     }
     try {
-      await _vault.exclusive(()async{
-        try{
+      await _vault.exclusive(() async {
+        try {
           await action();
         } finally {
-          try { await _publish(); } catch(_){
+          try {
+            await _publish();
+          } catch (_) {
             _vault.lock();
-            rows=const [];
+            rows = const [];
             throw invalid;
           }
         }
       });
-      if(title!=null) error=null;
+      if (title != null) error = null;
       return true;
-    } catch(e){
-      if(!opened) rows=const [];
-      error=e is Problem ? e.message : '操作未完成，请检查目录权限、密钥服务和文件格式';
+    } catch (e) {
+      if (!opened) rows = const [];
+      error = e is Problem ? e.message : '操作未完成，请检查目录权限、密钥服务和文件格式';
       return false;
     } finally {
-      busy=false;
-      operation=null;
-      _login=null;
-      if(!_closed){
+      busy = false;
+      operation = null;
+      _login = null;
+      if (!_closed) {
         _watch();
         notifyListeners();
       }
     }
   }
 
-  Future<bool> configure(StorageMode kind,{String? password,bool confirmed=false}) =>
-      _run('正在验证凭证库',()async{
-        if(mode!=null && !opened) { throw locked; }
-        await _vault.configure(kind,password:password,confirmed:confirmed);
-      });
+  Future<bool> configure(
+    StorageMode kind, {
+    String? password,
+    bool confirmed = false,
+  }) => _run('正在验证凭证库', () async {
+    if (mode != null && !opened) {
+      throw locked;
+    }
+    await _vault.configure(kind, password: password, confirmed: confirmed);
+  });
 
-  Future<bool> removePrevious()=>_run('清理旧库',_vault.discardPrevious);
+  Future<bool> removePrevious() => _run('清理旧库', _vault.discardPrevious);
 
   Future<bool> unlock([String? password]) async {
-    final ok=await _run('正在解锁',()async{
-      final state=await _vault.unlock(password);
+    final ok = await _run('正在解锁', () async {
+      final state = await _vault.unlock(password,mode);
       Library.decode(state);
     });
-    if(ok && !recovering && folder!=null) await sync();
+    if (ok && !recovering && folder != null) await sync();
     return ok;
   }
 
-  Future<Library> _book() async{
-    final book=Library.decode(await _vault.read());
-    if(book.journal!=null) { throw recoveryNeeded; }
+  Future<Library> _book() async {
+    final book = Library.decode(await _vault.read());
+    if (book.journal != null) {
+      throw recoveryNeeded;
+    }
     return book;
   }
 
-  Future<void> _withHome(Library book,Future<void> Function(Transaction tx) action) async {
-    final path=book.home;
-    if(path==null) { throw const Problem('请先选择 Codex 状态目录'); }
-    final home=makeHome(Directory(path));
-    await inHome(_vault.root,home,()async{
-      await action(Transaction(_vault,home,book));
+  Future<void> _withHome(
+    Library book,
+    Future<void> Function(Transaction tx) action,
+  ) async {
+    final path = book.home;
+    if (path == null) {
+      throw const Problem('请先选择 Codex 状态目录');
+    }
+    final home = makeHome(Directory(path));
+    await inHome(_vault.root, home, () async {
+      await action(Transaction(_vault, home, book));
     });
   }
 
-  Future<bool> bind(String path) => _run('检查文件模式',()async{
-    final book=Library.decode(await _vault.read());
-    final home=makeHome(Directory(path));
+  Future<bool> bind(String path) => _run('检查文件模式', () async {
+    final book = Library.decode(await _vault.read());
+    final home = makeHome(Directory(path));
     await home.verify(_vault.root);
-    final actual=await canonical(home.dir);
-    if(book.journal!=null && !p.equals(actual,book.home!)) { throw recoveryNeeded; }
-    book.home=actual;
-    _current=null;
+    final actual = await canonical(home.dir);
+    if (book.journal != null && !p.equals(actual, book.home!)) {
+      throw recoveryNeeded;
+    }
+    book.home = actual;
+    _current = null;
     await _vault.save(book.encode());
-    if(book.journal==null) await _sync(book);
+    if (book.journal == null) await _sync(book);
   });
 
   Future<void> _sync(Library book) async {
-    _current=null;
-    await _withHome(book,(tx)async{
-      final raw=await tx.home.stable();
-      if(raw==null) { return; }
-      final live=Login.parse(raw);
-      _current=book.match(live)?.id;
-      if(Transaction.synchronize(book,live)){
-        if(await readSmall(tx.home.auth)!=raw) { throw changed; }
+    _current = null;
+    await _withHome(book, (tx) async {
+      final raw = await tx.home.stable();
+      if (raw == null) {
+        return;
+      }
+      final live = Login.parse(raw);
+      _current = book.match(live)?.id;
+      if (Transaction.synchronize(book, live)) {
+        if (await readSmall(tx.home.auth) != raw) {
+          throw changed;
+        }
         await _vault.save(book.encode());
       }
     });
   }
 
-  Future<bool> sync({bool quiet=false})=>_run(quiet?null:'同步当前登录',()async{
-    await _sync(await _book());
-  });
+  Future<bool> sync({bool quiet = false}) =>
+      _run(quiet ? null : '同步当前登录', () async {
+        await _sync(await _book());
+      });
 
-  Future<bool> saveCurrent(String name)=>_run('保存当前登录',()async{
-    final book=await _book();
-    await _withHome(book,(tx)async{
-      final raw=await tx.home.stable();
-      if(raw==null) { throw const Problem('当前尚未登录'); }
-      final item=book.add(Login.parse(raw),name,'当前登录');
-      if(await readSmall(tx.home.auth)!=raw) { throw changed; }
+  Future<bool> saveCurrent(String name) => _run('保存当前登录', () async {
+    final book = await _book();
+    await _withHome(book, (tx) async {
+      final raw = await tx.home.stable();
+      if (raw == null) {
+        throw const Problem('当前尚未登录');
+      }
+      final item = book.add(Login.parse(raw), name, '当前登录');
+      if (await readSmall(tx.home.auth) != raw) {
+        throw changed;
+      }
       await _vault.save(book.encode());
-      _current=item.id;
+      _current = item.id;
     });
   });
 
-  Future<bool> rename(String id,String alias)=>_run('保存别名',()async{
-    final book=await _book();
-    book.byId(id).name=book.alias(alias,id);
+  Future<bool> rename(String id, String alias) => _run('保存别名', () async {
+    final book = await _book();
+    book.byId(id).name = book.alias(alias, id);
     await _vault.save(book.encode());
   });
 
-  Future<bool> remove(String id)=>_run('删除账号',()async{
-    final book=await _book();
-    Future<void> removeRow()async{
-      if(_current==id) { throw const Problem('当前账号不能删除，请先切换或在 Codex 退出登录'); }
+  Future<bool> remove(String id) => _run('删除账号', () async {
+    final book = await _book();
+    Future<void> removeRow() async {
+      if (_current == id) {
+        throw const Problem('当前账号不能删除，请先切换或在 Codex 退出登录');
+      }
       book.rows.remove(book.byId(id));
+      final old=book.undo?['old'] as String?;
+      if(book.undo?['target']==id || (old!=null && book.match(Login.parse(old))==null)) {
+        book.undo=null;
+      }
       await _vault.save(book.encode());
     }
-    if(book.home==null){
+
+    if (book.home == null) {
       await removeRow();
     } else {
-      await _withHome(book,(tx)async{
-        final raw=await tx.home.stable();
-        _current=raw==null?null:book.match(Login.parse(raw))?.id;
+      await _withHome(book, (tx) async {
+        final raw = await tx.home.stable();
+        _current = raw == null ? null : book.match(Login.parse(raw))?.id;
         await removeRow();
       });
     }
   });
 
-  Future<bool> importFile(String file,String alias,{String? expected})=>_run('导入登录文件',()async{
-    final raw=await readSmall(File(file));
-    if(raw==null) { throw badLogin; }
-    await _accept(Login.parse(raw),alias,expected,'文件导入');
-  });
+  Future<bool> importFile(String file, String alias, {String? expected}) =>
+      _run('导入登录文件', () async {
+        final raw = await readSmall(File(file));
+        if (raw == null) {
+          throw badLogin;
+        }
+        await _accept(Login.parse(raw), alias, expected, '文件导入');
+      });
 
-  Future<bool> login(String executable,String alias,{String? expected})=>_run('请在官方登录页面完成授权',()async{
-    final book=await _book();
-    if(expected==null) book.alias(alias);
-    final login=OfficialLogin();
-    _login=login;
-    notifyListeners();
-    final fresh=await login.run(_vault.folder,executable);
-    _login=null;
-    await _accept(fresh,alias,expected,'CLI 授权');
-  });
+  Future<bool> login(String executable, String alias, {String? expected}) =>
+      _run('请在官方登录页面完成授权', () async {
+        final book = await _book();
+        if (expected == null) book.alias(alias);
+        if(expected!=null && book.home!=null){
+          await _withHome(book,(tx)async{
+            final raw=await tx.home.stable();
+            if(raw!=null && book.match(Login.parse(raw))?.id==expected){
+              await tx.home.stopped();
+            }
+          });
+        }
+        final login = OfficialLogin();
+        _login = login;
+        notifyListeners();
+        final fresh = await login.run(_vault.folder, executable);
+        _login = null;
+        await _accept(fresh, alias, expected, 'CLI 授权');
+      });
 
-  Future<void> _accept(Login fresh,String alias,String? expected,String source) async {
-    final book=await _book();
-    if(expected==null) {
-      book.add(fresh,alias,source);
+  Future<void> _accept(
+    Login fresh,
+    String alias,
+    String? expected,
+    String source,
+  ) async {
+    final book = await _book();
+    if (expected == null) {
+      book.add(fresh, alias, source);
     } else {
-      final item=book.byId(expected);
-      if(item.login.identity!=fresh.identity) { throw mismatch; }
-      if(book.home!=null){
-        await _withHome(book,(tx)async{
-          final before=await tx.home.stable();
-          if(before!=null && Login.parse(before).identity==fresh.identity){
+      final item = book.byId(expected);
+      if (item.login.identity != fresh.identity) {
+        throw mismatch;
+      }
+      if (book.home != null) {
+        await _withHome(book, (tx) async {
+          final before = await tx.home.stable();
+          if (before != null &&
+              Login.parse(before).identity == fresh.identity) {
             await tx.home.stopped();
-            await tx.replace(before,fresh.raw,commit:()=>item.replace(fresh,source));
-            _current=item.id;
-          }else{
-            item.replace(fresh,source);
+            await tx.replace(
+              before,
+              fresh.raw,
+              commit: () => item.replace(fresh, source),
+            );
+            _current = item.id;
+          } else {
+            item.replace(fresh, source);
             await _vault.save(book.encode());
           }
         });
         return;
       }
-      item.replace(fresh,source);
+      item.replace(fresh, source);
     }
     await _vault.save(book.encode());
-    if(book.home!=null) await _sync(book);
+    if (book.home != null) await _sync(book);
   }
 
-  Future<bool> activate(String id)=>_run('正在切换账号',()async{
-    final book=await _book();
-    await _withHome(book,(tx)=>tx.activate(id));
-    _current=id;
+  Future<bool> activate(String id) => _run('正在切换账号', () async {
+    final book = await _book();
+    await _withHome(book, (tx) => tx.activate(id));
+    _current = id;
   });
 
-  Future<bool> startDesktop()=>_run('正在准备桌面授权',()async{
+  Future<bool> undo() => _run('正在撤销切换',() async {
     final book=await _book();
-    await _withHome(book,(tx)=>tx.startDesktop());
-    _current=null;
-  });
-
-  Future<bool> finishDesktop(String alias,String? id,bool keep)=>_run('正在验证桌面登录',()async{
-    final book=Library.decode(await _vault.read());
-    await _withHome(book,(tx)=>tx.finishDesktop(alias,id,keep:keep));
+    await _withHome(book,(tx)=>tx.undo());
     await _sync(book);
   });
 
-  Future<bool> restore({bool discard=false})=>_run('正在恢复原登录',()async{
-    final book=Library.decode(await _vault.read());
-    await _withHome(book,(tx)=>tx.recover(discardDesktopLogin:discard));
+  Future<bool> startDesktop({String? expected}) => _run('正在准备桌面授权', () async {
+    final book = await _book();
+    await _withHome(book, (tx) => tx.startDesktop(expected:expected));
+    _current = null;
+  });
+
+  Future<bool> finishDesktop(String alias, String? id, bool keep) =>
+      _run('正在验证桌面登录', () async {
+        final book = Library.decode(await _vault.read());
+        await _withHome(book, (tx) => tx.finishDesktop(alias, id, keep: keep));
+        await _sync(book);
+      });
+
+  Future<bool> restore({bool discard = false}) => _run('正在恢复原登录', () async {
+    final book = Library.decode(await _vault.read());
+    await _withHome(book, (tx) => tx.recover(discardDesktopLogin: discard));
     await _sync(book);
   });
 }

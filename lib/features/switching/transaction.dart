@@ -49,7 +49,22 @@ class Transaction {
       await vault.save(book.encode());
       return;
     }
-    await replace(before, target);
+    await replace(before, target, commit: () {
+      book.undo={'home':book.home,'old':before,'target':id};
+    });
+  }
+
+  /// A committed switch is undoable only while the expected target is active.
+  Future<void> undo() async {
+    final point=book.undo;
+    if(point==null || point['home']!=book.home) throw externalWrite;
+    final before=await snapshot();
+    if(before==null || book.match(Login.parse(before))?.id!=point['target']) {
+      throw externalWrite;
+    }
+    final old=point['old'] as String?;
+    final saved=old==null ? null : book.match(Login.parse(old));
+    await replace(before,saved?.login.raw??old,commit:(){book.undo=null;});
   }
 
   Future<void> replace(
@@ -57,12 +72,14 @@ class Transaction {
     String? next, {
     void Function()? commit,
     bool desktop = false,
+    String? expected,
   }) async {
     if (book.journal != null) {
       throw recoveryNeeded;
     }
     final marker = <String, dynamic>{
       'kind': desktop ? 'desktop' : 'switch',
+      'expected': expected,
       'before': before,
       'after': next,
       'home': book.home,
@@ -127,9 +144,10 @@ class Transaction {
     await vault.save(book.encode());
   }
 
-  Future<void> startDesktop() async {
+  Future<void> startDesktop({String? expected}) async {
+    if(expected!=null) book.byId(expected);
     final before = await snapshot();
-    await replace(before, null, desktop: true);
+    await replace(before, null, desktop: true, expected: expected);
   }
 
   Future<void> finishDesktop(
@@ -143,6 +161,7 @@ class Transaction {
         marker['home'] != book.home) {
       throw recoveryNeeded;
     }
+    if(marker['expected']!=null && expected!=marker['expected']) {throw mismatch;}
     await home.stopped();
     final raw = await home.stable();
     if (raw == null) {
@@ -168,6 +187,9 @@ class Transaction {
     } else {
       if (await home.stable() != raw) {
         throw externalWrite;
+      }
+      if(old==null || Login.parse(old).identity!=login.identity) {
+        book.undo={'home':book.home,'old':old,'target':book.match(login)!.id};
       }
       book.journal = null;
       await vault.save(book.encode());

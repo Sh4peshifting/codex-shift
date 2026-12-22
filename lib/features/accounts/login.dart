@@ -163,6 +163,7 @@ class Library {
   final List<AccountEntry> rows;
   String? home;
   Json? journal;
+  Json? undo;
   factory Library.decode(Json json) {
     if (!json.keys.toSet().containsAll(['accounts', 'home', 'journal'])) {
       throw invalid;
@@ -174,12 +175,19 @@ class Library {
         rows.map((e) => e.login.identity).toSet().length != rows.length) {
       throw invalid;
     }
-    return Library(rows, json['home'], json['journal']);
+    final book=Library(rows, json['home'], json['journal']);
+    book.undo=json['undo'];
+    if(book.undo case final Json undo) {
+      if(undo['home'] is! String || undo['target'] is! String || !undo.containsKey('old')) {throw invalid;}
+      if(undo['old']!=null) Login.parse(undo['old']);
+    }
+    return book;
   }
   Json encode() => {
     'accounts': rows.map((r) => r.encode()).toList(),
     'home': home,
     'journal': journal,
+    'undo': undo,
   };
   AccountEntry? match(Login? login) =>
       rows.where((r) => r.login.identity == login?.identity).firstOrNull;

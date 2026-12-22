@@ -81,12 +81,13 @@ class Vault {
     }
   }
 
-  Future<Json> unlock([String? password]) async {
+  Future<Json> unlock([String? password, StorageMode? expected]) async {
     final raw = await _read(_file);
     if (raw == null) {
       throw invalid;
     }
     final frame = jsonDecode(raw) as Json;
+    if(expected!=null && Envelope.inspect(frame)!=expected) {throw changed;}
     final session = await Envelope.unlock(keys, frame, password);
     final state = await session.decode(frame);
     _session = session;
