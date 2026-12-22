@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 enum Health {
   saved('已保存'),
@@ -80,8 +80,9 @@ class Workspace extends ChangeNotifier {
     final alias = name.trim();
     if (alias.isEmpty ||
         alias.characters.length > 28 ||
-        _profiles.any((p) => p.id != id && p.name == alias))
+        _profiles.any((p) => p.id != id && p.name == alias)) {
       return false;
+    }
     if (id == null) {
       _current ??= _next;
       _profiles.add(Profile(_next++, alias, '个人空间', 'Free', Health.saved));

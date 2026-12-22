@@ -45,8 +45,9 @@ class Preferences extends ChangeNotifier {
       if (!await _file.exists()) return;
       if (await _file.length() > 4096) throw const FormatException();
       final json = jsonDecode(await _file.readAsString());
-      if (json is! Map || json['version'] != 1 || json['keepInTray'] is! bool)
+      if (json is! Map || json['version'] != 1 || json['keepInTray'] is! bool) {
         throw const FormatException();
+      }
       theme = ThemeMode.values.byName(json['theme']);
       keepInTray = json['keepInTray'];
     } catch (_) {
@@ -57,8 +58,9 @@ class Preferences extends ChangeNotifier {
 
   Future<void> _checkPath() async {
     for (final entry in [directory!.path, _file.path]) {
-      if (await FileSystemEntity.isLink(entry))
+      if (await FileSystemEntity.isLink(entry)) {
         throw const FileSystemException();
+      }
     }
   }
 

@@ -28,8 +28,9 @@ class DesktopTray with TrayListener, WindowListener {
           'org.freedesktop.DBus.NameHasOwner',
           'org.kde.StatusNotifierWatcher',
         ]).timeout(const Duration(seconds: 2));
-        if (check.exitCode != 0 || !check.stdout.toString().contains('true'))
+        if (check.exitCode != 0 || !check.stdout.toString().contains('true')) {
           return;
+        }
       }
       await trayManager.setIcon(
         Platform.isWindows ? 'assets/shift.ico' : 'assets/shift.png',
@@ -117,8 +118,8 @@ class DesktopTray with TrayListener, WindowListener {
   void onTrayIconRightMouseDown() => trayManager.popUpContextMenu();
 
   @override
-  void onTrayMenuItemClick(MenuItem item) {
-    final key = item.key ?? '';
+  void onTrayMenuItemClick(MenuItem menuItem) {
+    final key = menuItem.key ?? '';
     if (key == 'open') _open();
     if (key == 'exit') _quit();
     if (key.startsWith('profile-')) {

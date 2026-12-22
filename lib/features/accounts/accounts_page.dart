@@ -47,8 +47,9 @@ class _AccountsPageState extends State<AccountsPage> {
                   if (v == null || v.trim().isEmpty) return '请输入别名';
                   if (model.profiles.any(
                     (p) => p.id != item?.id && p.name == v.trim(),
-                  ))
+                  )) {
                     return '别名已存在';
+                  }
                   return null;
                 },
               ),
@@ -91,11 +92,12 @@ class _AccountsPageState extends State<AccountsPage> {
         ],
       ),
     );
-    if (confirmed == true && mounted && model.remove(p.id))
+    if (confirmed == true && mounted && model.remove(p.id)) {
       setState(() => selected = null);
+    }
   }
 
-  void activate(Profile p) {
+  void switchDemo(Profile p) {
     if (model.activate(p.id)) {
       setState(() => selected = p.id);
       notice(context, '演示已切换至 ${p.name}');
@@ -109,7 +111,7 @@ class _AccountsPageState extends State<AccountsPage> {
     listenable: model,
     builder: (context, _) {
       final items = model.profiles;
-      if (items.isEmpty)
+      if (items.isEmpty) {
         return Center(
           child: SingleChildScrollView(
             child: Column(
@@ -142,6 +144,7 @@ class _AccountsPageState extends State<AccountsPage> {
             ),
           ),
         );
+      }
       return LayoutBuilder(
         builder: (context, bounds) {
           final split =
@@ -164,7 +167,7 @@ class _AccountsPageState extends State<AccountsPage> {
               _Detail(
                 profile: item,
                 current: model.current == item.id,
-                onSwitch: () => activate(item),
+                onSwitch: () => switchDemo(item),
                 onRename: () => edit(item),
                 onRemove: () => remove(item),
               ),
@@ -202,7 +205,7 @@ class _AccountsPageState extends State<AccountsPage> {
                           ? Tag('当前', color: context.good)
                           : IconButton(
                               tooltip: '切换至 ${p.name}',
-                              onPressed: () => activate(p),
+                              onPressed: () => switchDemo(p),
                               icon: const Icon(Icons.swap_horiz_rounded),
                             ),
                       onTap: () => setState(() => selected = p.id),
