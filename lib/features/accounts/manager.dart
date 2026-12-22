@@ -52,6 +52,7 @@ class Manager extends ChangeNotifier {
   StreamSubscription<FileSystemEvent>? _events;
   String? _watching;
   bool _closed = false;
+  Completer<void>? _background;
   Future<void> Function(AccountView)? requestSwitch;
 
   Future<void> initialize() async {
@@ -167,9 +168,15 @@ class Manager extends ChangeNotifier {
   }
 
   Future<bool> _run(String? title, Future<void> Function() action) async {
+    // A file picker returning focus can also trigger a background refresh.
+    // Let the explicit action wait for it instead of dropping the selection.
+    if (title != null && _background != null) {
+      await _background!.future;
+    }
     if (busy || _closed) {
       return false;
     }
+    if (title == null) _background = Completer<void>();
     busy = true;
     operation = title;
     if (title != null) {
@@ -198,6 +205,8 @@ class Manager extends ChangeNotifier {
       return false;
     } finally {
       busy = false;
+      _background?.complete();
+      _background = null;
       operation = null;
       _login = null;
       if (!_closed) {
