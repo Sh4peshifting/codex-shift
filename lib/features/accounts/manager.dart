@@ -17,12 +17,14 @@ class AccountView {
     : id = row.id,
       name = row.name,
       mask = row.login.mask,
+      email = row.login.email,
+      workspaceId = row.login.identity.$2,
       workspace = row.login.workspace,
       plan = row.login.plan,
       updated = row.updated.toLocal(),
       source = row.source,
       expiry = row.login.expiry?.toLocal();
-  final String id, name, mask, workspace, plan, source;
+  final String id, name, mask, email, workspaceId, workspace, plan, source;
   final DateTime updated;
   final DateTime? expiry;
   final bool active;

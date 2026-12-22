@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:codex_shift/app/shift_app.dart';
+import 'package:codex_shift/features/accounts/login.dart';
+import 'package:codex_shift/features/accounts/vault_page.dart';
+import 'package:flutter/material.dart';
 import 'package:codex_shift/features/accounts/manager.dart';
 import 'package:codex_shift/features/accounts/workspace.dart';
 import 'package:codex_shift/features/settings/preferences.dart';
@@ -10,6 +13,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fixtures.dart';
 
 void main() {
+  testWidgets('Account details are masked until explicitly revealed', (tester) async {
+    final book = Library([], null, null);
+    final item = AccountView(book.add(Login.parse(synthetic('a')), 'A', 'test'), false);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: IdentityLabel(item))));
+    final full = find.textContaining('a@example.invalid');
+    expect(full, findsNothing);
+    await tester.tap(find.byTooltip('显示邮箱和工作区'));
+    await tester.pump();
+    expect(full, findsOneWidget);
+    expect(find.textContaining('fixture-space'), findsOneWidget);
+    await tester.tap(find.byTooltip('隐藏邮箱和工作区'));
+    await tester.pump();
+    expect(full, findsNothing);
+  });
   testWidgets('Cancelling plaintext confirmation never creates the vault', (
     tester,
   ) async {

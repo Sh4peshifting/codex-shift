@@ -31,6 +31,7 @@ String synthetic(
     'last_refresh': DateTime.utc(2026, 1, generation).toIso8601String(),
     'tokens': {
       'id_token': jwt({
+        'email': '$who@example.invalid',
         'https://api.openai.com/auth': {
           'chatgpt_user_id': who,
           'chatgpt_account_id': space,

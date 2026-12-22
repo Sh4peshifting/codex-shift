@@ -157,5 +157,11 @@ class Meter extends StatelessWidget {
 void notice(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        width: (MediaQuery.sizeOf(context).width - 32).clamp(1.0, 400.0).toDouble(),
+        behavior: SnackBarBehavior.floating,
+        content: Text(message),
+      ),
+    );
 }

@@ -30,6 +30,7 @@ class Login {
     this.raw,
     this.identity,
     this.mask,
+    this.email,
     this.workspace,
     this.plan,
     this.expiry,
@@ -37,7 +38,7 @@ class Login {
   );
   final String raw;
   final (String, String) identity;
-  final String mask, workspace, plan;
+  final String mask, email, workspace, plan;
   final DateTime? expiry, refreshed;
 
   bool get needsCheck => expiry == null || !expiry!.isAfter(DateTime.now());
@@ -109,6 +110,7 @@ class Login {
         raw,
         (user, workspace),
         masked,
+        email is String && email.contains('@') ? email : '邮箱未知',
         '工作区 •••${suffix ?? ''}',
         label,
         expires,

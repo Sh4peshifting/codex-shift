@@ -324,10 +324,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
               ),
             ],
           ),
-          Text(
-            '${item.mask} · ${item.workspace}',
-            style: TextStyle(color: context.muted),
-          ),
+          IdentityLabel(item, key: ValueKey(item.id)),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
@@ -594,4 +591,38 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
       },
     ),
   );
+}
+
+class IdentityLabel extends StatefulWidget {
+  const IdentityLabel(this.account, {super.key});
+  final AccountView account;
+  @override
+  State<IdentityLabel> createState() => _IdentityLabelState();
+}
+
+class _IdentityLabelState extends State<IdentityLabel> {
+  bool visible = false;
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.account;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
+            visible
+                ? '${item.email}\n工作区 ${item.workspaceId}'
+                : '${item.mask} · ${item.workspace}',
+            style: TextStyle(color: context.muted),
+          ),
+        ),
+        IconButton(
+          tooltip: visible ? '隐藏邮箱和工作区' : '显示邮箱和工作区',
+          isSelected: visible,
+          onPressed: () => setState(() => visible = !visible),
+          icon: const Icon(Icons.visibility_outlined),
+          selectedIcon: const Icon(Icons.visibility_off_outlined),
+        ),
+      ],
+    );
+  }
 }
