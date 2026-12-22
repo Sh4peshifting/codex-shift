@@ -389,7 +389,7 @@ class _Detail extends StatelessWidget {
 }
 
 class WelcomeArt extends StatelessWidget {
-  const WelcomeArt();
+  const WelcomeArt({super.key});
   @override
   Widget build(BuildContext context) {
     Widget card(double angle, Color shade, IconData icon) => Transform.rotate(

@@ -134,10 +134,16 @@ class _ShellState extends State<_Shell> {
                       index: page,
                       sizing: StackFit.expand,
                       children: [
-                        if (widget.manager == null) AccountsPage(widget.accounts)
-                        else VaultPage(widget.manager!),
+                        if (widget.manager == null)
+                          AccountsPage(widget.accounts)
+                        else
+                          VaultPage(widget.manager!),
                         const UsagePage(),
-                        SettingsPage(widget.settings, widget.accounts, manager:widget.manager),
+                        SettingsPage(
+                          widget.settings,
+                          widget.accounts,
+                          manager: widget.manager,
+                        ),
                       ],
                     ),
                   ),

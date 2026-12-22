@@ -129,8 +129,10 @@ class DesktopTray with TrayListener, WindowListener {
     if (key == 'exit') _quit();
     if (key.startsWith('profile-')) {
       await _open();
-      final item=accounts.rows.where((row)=>row.id==key.substring(8)).firstOrNull;
-      if (item!=null) await accounts.requestSwitch?.call(item);
+      final item = accounts.rows
+          .where((row) => row.id == key.substring(8))
+          .firstOrNull;
+      if (item != null) await accounts.requestSwitch?.call(item);
     }
   }
 }

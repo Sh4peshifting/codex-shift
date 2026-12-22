@@ -83,30 +83,33 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 16),
-      if(manager!=null) VaultSettings(manager!) else Panel(
-        child: ListenableBuilder(
-          listenable: accounts,
-          builder: (context, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('演示数据', style: context.type.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                '演示账号在退出后清空，不影响 Codex 的登录和聊天记录。',
-                style: TextStyle(color: context.muted),
-              ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: accounts.profiles.isEmpty
-                    ? null
-                    : () => clear(context),
-                icon: const Icon(Icons.delete_outline_rounded),
-                label: const Text('清空演示账号'),
-              ),
-            ],
+      if (manager != null)
+        VaultSettings(manager!)
+      else
+        Panel(
+          child: ListenableBuilder(
+            listenable: accounts,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('演示数据', style: context.type.titleMedium),
+                const SizedBox(height: 8),
+                Text(
+                  '演示账号在退出后清空，不影响 Codex 的登录和聊天记录。',
+                  style: TextStyle(color: context.muted),
+                ),
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  onPressed: accounts.profiles.isEmpty
+                      ? null
+                      : () => clear(context),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('清空演示账号'),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
     ],
   );
 }

@@ -14,7 +14,11 @@ Future<void> main(List<String> args) async {
   await settings.load();
   final root = settings.directory;
   if (root == null) {
-    runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('请为 --data-dir 指定有效目录')))));
+    runApp(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: Text('请为 --data-dir 指定有效目录'))),
+      ),
+    );
     return;
   }
   final manager = Manager(Vault(root, SystemKeys()));
