@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 
-void main() => runApp(const ShiftApp());
+import 'app/shift_app.dart';
+import 'features/accounts/workspace.dart';
+import 'features/settings/preferences.dart';
+import 'features/tray/desktop_tray.dart';
 
-class ShiftApp extends StatelessWidget {
-  const ShiftApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Codex Shift',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: const Color(0xff5154cc)),
-      home: const Scaffold(body: Center(child: Text('Codex Shift'))),
-    );
-  }
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settings = Preferences.fromArgs(args);
+  await settings.load();
+  final accounts = Workspace();
+  await DesktopTray(accounts, settings).start();
+  runApp(ShiftApp(accounts, settings));
 }
