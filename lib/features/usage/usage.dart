@@ -52,7 +52,8 @@ class UsageReader {
     final at = DateTime.tryParse(timestamp);
     if (at == null) return;
     final limit = rate['limit_id'] ?? 'codex';
-    if (limit is! String || !RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(limit)) {
+    if (limit is! String ||
+        !RegExp(r'^[a-zA-Z0-9_.-]{1,64}$').hasMatch(limit)) {
       return;
     }
     final plan = rate['plan_type'];
