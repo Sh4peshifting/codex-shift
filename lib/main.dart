@@ -39,6 +39,18 @@ Future<void> start(Preferences settings) async {
               children: [
                 const Text('数据目录不可用，请检查权限或通过 --data-dir 指定可写目录'),
                 const SizedBox(height: 16),
+                if (Platform.isMacOS && settings.pointer != null)
+                  TextButton.icon(
+                    onPressed: () async {
+                      final granted = await getDirectoryPath(
+                        initialDirectory: settings.permissionFolder.path,
+                        confirmButtonText: '授权访问文件夹',
+                      );
+                      if (granted != null) await start(settings);
+                    },
+                    icon: const Icon(Icons.folder_shared_outlined),
+                    label: const Text('授权访问程序或数据所在目录'),
+                  ),
                 FilledButton.icon(
                   onPressed: () async {
                     final path = await getDirectoryPath(

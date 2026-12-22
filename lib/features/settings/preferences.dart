@@ -12,6 +12,8 @@ class Preferences extends ChangeNotifier {
   Directory? directory;
   File? pointer;
   String? _original;
+  Directory get permissionFolder =>
+      _original == null ? program : directory!.parent;
   bool moving = false;
   bool get canMove => !_readOnly && pointer != null && !moving;
   ThemeMode theme = ThemeMode.system;
