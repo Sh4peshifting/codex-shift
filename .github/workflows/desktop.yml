@@ -50,7 +50,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev \
+            xvfb xauth xdotool imagemagick fonts-noto-cjk
       - run: flutter pub get --enforce-lockfile
       - name: Check formatting
         id: format
@@ -71,6 +72,17 @@ jobs:
         run: flutter analyze --no-pub
       - run: flutter test --no-pub
       - run: flutter build ${{ matrix.target }} --release --no-pub
+      - name: Launch the Linux bundle in an isolated display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x960x24" bash tool/smoke-linux.sh
+      - name: Upload the clean first-launch preview
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: linux-preview
+          path: preview.png
+          retention-days: 7
+          if-no-files-found: error
       - name: Package desktop bundle
         run: |
           version=$(awk '/^version:/{print $2}' pubspec.yaml)
