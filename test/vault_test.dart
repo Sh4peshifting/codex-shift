@@ -71,8 +71,10 @@ void main() {
         await expectLater(vault.unlock('wrong'), throwsA(locked));
         await vault.unlock(password);
         await vault.configure(StorageMode.system);
-        vault.lock();
+        final snapshot = await vault.read();
         keys.entries.clear();
+        await expectLater(vault.save(snapshot), throwsA(locked));
+        expect(vault.mode, isNull);
         await expectLater(vault.unlock(), throwsA(locked));
         await expectLater(
           vault.configure(StorageMode.plain, confirmed: true),

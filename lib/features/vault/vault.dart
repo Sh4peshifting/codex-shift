@@ -105,6 +105,18 @@ class Vault {
     return session.decode(jsonDecode(_version!));
   }
 
+  Future<void> _verifySystemKey() async {
+    if (mode != StorageMode.system) return;
+    try {
+      final frame = jsonDecode(_version!) as Json;
+      final current = await Envelope.unlock(keys, frame, null);
+      await current.decode(frame);
+    } catch (_) {
+      lock();
+      throw locked;
+    }
+  }
+
   Future<void> _commit(
     Envelope session,
     Json state, {
@@ -114,6 +126,7 @@ class Vault {
     if (!_busy) {
       throw locked;
     }
+    await _verifySystemKey();
     final raw = await session.encode(state);
     if (utf8.encode(raw).length > 32 << 20) {
       throw const Problem('凭证库空间不足');
@@ -149,6 +162,7 @@ class Vault {
     if (body['journal'] != null) {
       throw const Problem('请先恢复未完成的切换');
     }
+    await _verifySystemKey();
     final next = await Envelope.create(
       keys,
       mode,
@@ -170,6 +184,7 @@ class Vault {
     if (!_busy || _session == null || await _read(_file) != _version) {
       throw locked;
     }
+    await _verifySystemKey();
     final old = await _read(_prior);
     if (old == null) {
       return;
