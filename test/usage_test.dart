@@ -21,50 +21,77 @@ String sample(int hour, num used) => jsonEncode({
 });
 
 void main() {
-  test('Recursive scan resumes at complete lines and handles truncation', () async {
-    final root = await Directory.systemTemp.createTemp('shift-sessions');
-    addTearDown(() => root.delete(recursive: true));
-    final nested = await Directory('${root.path}/2026/01').create(recursive: true);
-    final file = File('${nested.path}/example.jsonl');
-    final history = UsageHistory()
-      ..observe('a', DateTime.utc(2025))
-      ..observe('a', DateTime.utc(2027));
-    const identities = {'a': ('user', 'space')};
-    await file.writeAsString('broken\n${sample(1, 15)}\n${sample(2, 50)}');
-    var result = await scanSessions(root.path, {}, history, identities);
-    expect(result.history.forAccount('a').single.percent, 15);
-    await file.writeAsString('\n', mode: FileMode.append);
-    result = await scanSessions(root.path, result.cursors, result.history, identities);
-    expect(result.history.forAccount('a').single.percent, 50);
-    await file.writeAsString('${sample(4, 60)}\n');
-    result = await scanSessions(root.path, result.cursors, result.history, identities);
-    expect(result.history.forAccount('a').single.percent, 60);
-    expect(result.folders, hasLength(3));
-  });
-  test('Attribute each event before merging by window and retain inactive usage', () {
-    DateTime hour(int i) => DateTime.utc(2026, 1, 1, i);
-    final history = UsageHistory()
-      ..observe('a', hour(1))
-      ..observe('b', hour(3), transition: true)
-      ..observe('b', hour(6));
-    final reader = UsageReader(onSample: (r, user, space) {
-      history.accept(r, {'a': ('1','s'), 'b': ('2','s')}, user, space);
-    });
-    reader.accept(sample(3, 80));
-    reader.accept(sample(2, 50));
-    reader.accept(sample(1, 20));
-    reader.accept(sample(0, 10));
-    reader.accept(sample(4, 70).replaceFirst('"token_count"', '"token_count","user_id":"1"'));
-    final saved = UsageHistory.decode(jsonDecode(jsonEncode(history.encode())));
-    expect(saved.forAccount('a').single.percent, 50);
-    expect(saved.forAccount('b').single.percent, 80);
-    expect(saved.forAccount(null).single.percent, 70);
-    saved.observe('a', hour(9));
-    expect(saved.owner(hour(7)), isNull);
-    saved.forget('b');
-    expect(saved.owner(hour(4)), isNull);
-    expect(saved.forAccount('b'), isEmpty);
-  });
+  test(
+    'Recursive scan resumes at complete lines and handles truncation',
+    () async {
+      final root = await Directory.systemTemp.createTemp('shift-sessions');
+      addTearDown(() => root.delete(recursive: true));
+      final nested = await Directory(
+        '${root.path}/2026/01',
+      ).create(recursive: true);
+      final file = File('${nested.path}/example.jsonl');
+      final history = UsageHistory()
+        ..observe('a', DateTime.utc(2025))
+        ..observe('a', DateTime.utc(2027));
+      const identities = {'a': ('user', 'space')};
+      await file.writeAsString('broken\n${sample(1, 15)}\n${sample(2, 50)}');
+      var result = await scanSessions(root.path, {}, history, identities);
+      expect(result.history.forAccount('a').single.percent, 15);
+      await file.writeAsString('\n', mode: FileMode.append);
+      result = await scanSessions(
+        root.path,
+        result.cursors,
+        result.history,
+        identities,
+      );
+      expect(result.history.forAccount('a').single.percent, 50);
+      await file.writeAsString('${sample(4, 60)}\n');
+      result = await scanSessions(
+        root.path,
+        result.cursors,
+        result.history,
+        identities,
+      );
+      expect(result.history.forAccount('a').single.percent, 60);
+      expect(result.folders, hasLength(3));
+    },
+  );
+  test(
+    'Attribute each event before merging by window and retain inactive usage',
+    () {
+      DateTime hour(int i) => DateTime.utc(2026, 1, 1, i);
+      final history = UsageHistory()
+        ..observe('a', hour(1))
+        ..observe('b', hour(3), transition: true)
+        ..observe('b', hour(6));
+      final reader = UsageReader(
+        onSample: (r, user, space) {
+          history.accept(r, {'a': ('1', 's'), 'b': ('2', 's')}, user, space);
+        },
+      );
+      reader.accept(sample(3, 80));
+      reader.accept(sample(2, 50));
+      reader.accept(sample(1, 20));
+      reader.accept(sample(0, 10));
+      reader.accept(
+        sample(
+          4,
+          70,
+        ).replaceFirst('"token_count"', '"token_count","user_id":"1"'),
+      );
+      final saved = UsageHistory.decode(
+        jsonDecode(jsonEncode(history.encode())),
+      );
+      expect(saved.forAccount('a').single.percent, 50);
+      expect(saved.forAccount('b').single.percent, 80);
+      expect(saved.forAccount(null).single.percent, 70);
+      saved.observe('a', hour(9));
+      expect(saved.owner(hour(7)), isNull);
+      saved.forget('b');
+      expect(saved.owner(hour(4)), isNull);
+      expect(saved.forAccount('b'), isEmpty);
+    },
+  );
   test(
     'Keeps latest snapshot despite malformed, resumed or unknown records',
     () {

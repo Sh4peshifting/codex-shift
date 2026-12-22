@@ -48,16 +48,25 @@ class UsageHistory {
     _latest.removeWhere((key, _) => key.$1 == id);
   }
 
-  bool accept(Usage sample, Map<String, Identity> accounts, String? user, String? space) {
+  bool accept(
+    Usage sample,
+    Map<String, Identity> accounts,
+    String? user,
+    String? space,
+  ) {
     if (sample.at.microsecondsSinceEpoch > _verified) return false;
     var id = owner(sample.at);
     final identity = accounts[id];
-    if (identity == null || (user != null && user != identity.$1) ||
+    if (identity == null ||
+        (user != null && user != identity.$1) ||
         (space != null && space != identity.$2)) {
       id = null;
     }
     if (user != null && space != null && owner(sample.at) == null) {
-      id = accounts.entries.where((e) => e.value == (user, space)).firstOrNull?.key;
+      id = accounts.entries
+          .where((e) => e.value == (user, space))
+          .firstOrNull
+          ?.key;
     }
     return merge(id, sample);
   }
@@ -72,13 +81,18 @@ class UsageHistory {
   }
 
   List<Usage> forAccount(String? id) => [
-    for (final e in _latest.entries) if (e.key.$1 == id) e.value,
+    for (final e in _latest.entries)
+      if (e.key.$1 == id) e.value,
   ]..sort((a, b) => b.at.compareTo(a.at));
 
   Map<String, dynamic> encode() => {
     'verified': _verified,
-    'changes': [for (final c in _changes) [c.$1, c.$2]],
-    'latest': [for (final e in _latest.entries) [e.key.$1, e.value.encode()]],
+    'changes': [
+      for (final c in _changes) [c.$1, c.$2],
+    ],
+    'latest': [
+      for (final e in _latest.entries) [e.key.$1, e.value.encode()],
+    ],
   };
 
   UsageHistory();

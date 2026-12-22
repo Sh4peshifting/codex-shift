@@ -22,14 +22,25 @@ class Usage {
   final String? plan;
 
   Map<String, dynamic> encode() => {
-    'limit': limit, 'window': window, 'used': percent, 'minutes': minutes,
-    'reset': reset?.millisecondsSinceEpoch, 'at': at.microsecondsSinceEpoch, 'plan': plan,
+    'limit': limit,
+    'window': window,
+    'used': percent,
+    'minutes': minutes,
+    'reset': reset?.millisecondsSinceEpoch,
+    'at': at.microsecondsSinceEpoch,
+    'plan': plan,
   };
 
   factory Usage.decode(Map data) => Usage(
-    data['limit'], data['window'], (data['used'] as num).toDouble(), data['minutes'],
-    data['reset'] == null ? null : DateTime.fromMillisecondsSinceEpoch(data['reset']),
-    DateTime.fromMicrosecondsSinceEpoch(data['at']), data['plan'],
+    data['limit'],
+    data['window'],
+    (data['used'] as num).toDouble(),
+    data['minutes'],
+    data['reset'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(data['reset']),
+    DateTime.fromMicrosecondsSinceEpoch(data['at']),
+    data['plan'],
   );
 
   String get duration {
