@@ -1,6 +1,10 @@
 # Local Codex state and portable application data
 .codex/
 codex-shift-data/
+shift-vault/
+.shift-*/
+.stage-*/
+.codex-shift.lock
 codex-shift.local.json
 auth.json
 auth.json.*
