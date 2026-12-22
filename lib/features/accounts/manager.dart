@@ -81,8 +81,8 @@ class Manager extends ChangeNotifier {
     rows = const [];
     _current = null;
     _recovery = null;
-    canUndo=false;
-    expectedLogin=null;
+    canUndo = false;
+    expectedLogin = null;
     folder = null;
     previous = null;
     error = null;
@@ -153,7 +153,10 @@ class Manager extends ChangeNotifier {
     folder = book.home;
     _recovery = book.journal?['kind'];
     expectedLogin = book.journal?['expected'];
-    canUndo = book.undo!=null && book.undo?['target']==_current && book.undo?['home']==folder;
+    canUndo =
+        book.undo != null &&
+        book.undo?['target'] == _current &&
+        book.undo?['home'] == folder;
     final views = book.rows
         .map((r) => AccountView(r, r.id == _current && !recovering))
         .toList();
@@ -219,7 +222,7 @@ class Manager extends ChangeNotifier {
 
   Future<bool> unlock([String? password]) async {
     final ok = await _run('正在解锁', () async {
-      final state = await _vault.unlock(password,mode);
+      final state = await _vault.unlock(password, mode);
       Library.decode(state);
     });
     if (ok && !recovering && folder != null) await sync();
@@ -314,9 +317,10 @@ class Manager extends ChangeNotifier {
         throw const Problem('当前账号不能删除，请先切换或在 Codex 退出登录');
       }
       book.rows.remove(book.byId(id));
-      final old=book.undo?['old'] as String?;
-      if(book.undo?['target']==id || (old!=null && book.match(Login.parse(old))==null)) {
-        book.undo=null;
+      final old = book.undo?['old'] as String?;
+      if (book.undo?['target'] == id ||
+          (old != null && book.match(Login.parse(old)) == null)) {
+        book.undo = null;
       }
       await _vault.save(book.encode());
     }
@@ -345,10 +349,10 @@ class Manager extends ChangeNotifier {
       _run('请在官方登录页面完成授权', () async {
         final book = await _book();
         if (expected == null) book.alias(alias);
-        if(expected!=null && book.home!=null){
-          await _withHome(book,(tx)async{
-            final raw=await tx.home.stable();
-            if(raw!=null && book.match(Login.parse(raw))?.id==expected){
+        if (expected != null && book.home != null) {
+          await _withHome(book, (tx) async {
+            final raw = await tx.home.stable();
+            if (raw != null && book.match(Login.parse(raw))?.id == expected) {
               await tx.home.stopped();
             }
           });
@@ -406,15 +410,15 @@ class Manager extends ChangeNotifier {
     _current = id;
   });
 
-  Future<bool> undo() => _run('正在撤销切换',() async {
-    final book=await _book();
-    await _withHome(book,(tx)=>tx.undo());
+  Future<bool> undo() => _run('正在撤销切换', () async {
+    final book = await _book();
+    await _withHome(book, (tx) => tx.undo());
     await _sync(book);
   });
 
   Future<bool> startDesktop({String? expected}) => _run('正在准备桌面授权', () async {
     final book = await _book();
-    await _withHome(book, (tx) => tx.startDesktop(expected:expected));
+    await _withHome(book, (tx) => tx.startDesktop(expected: expected));
     _current = null;
   });
 

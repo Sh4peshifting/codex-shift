@@ -87,7 +87,9 @@ class Vault {
       throw invalid;
     }
     final frame = jsonDecode(raw) as Json;
-    if(expected!=null && Envelope.inspect(frame)!=expected) {throw changed;}
+    if (expected != null && Envelope.inspect(frame) != expected) {
+      throw changed;
+    }
     final session = await Envelope.unlock(keys, frame, password);
     final state = await session.decode(frame);
     _session = session;

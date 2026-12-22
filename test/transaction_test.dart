@@ -67,7 +67,7 @@ void main() {
       await client.auth.writeAsString(latest);
       await execute((tx) => tx.activate(b));
       expect(await client.auth.readAsString() == synthetic('b'), isTrue);
-    await execute((tx) => tx.undo());
+      await execute((tx) => tx.undo());
       expect(await client.auth.readAsString() == latest, isTrue);
       expect(
         () => Transaction.synchronize(book, Login.parse(synthetic('a'))),

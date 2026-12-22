@@ -131,7 +131,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
         '请退出所有 Codex 进程。将按当前保存模式备份原登录并临时移走认证文件。随后请手动打开官方桌面端完成登录。',
         '已退出，开始',
       )) {
-        await m.startDesktop(expected:target?.id);
+        await m.startDesktop(expected: target?.id);
       }
       return;
     }
@@ -203,25 +203,27 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
   }
 
   Future<void> finish() async {
-    final id = m.expectedLogin ?? await showDialog<String>(
-      context: context,
-      builder: (dialog) => SimpleDialog(
-        title: const Text('保存桌面登录'),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('作为新账号添加'),
-            onTap: () => Navigator.pop(dialog, ''),
+    final id =
+        m.expectedLogin ??
+        await showDialog<String>(
+          context: context,
+          builder: (dialog) => SimpleDialog(
+            title: const Text('保存桌面登录'),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('作为新账号添加'),
+                onTap: () => Navigator.pop(dialog, ''),
+              ),
+              for (final account in m.rows)
+                ListTile(
+                  leading: const Icon(Icons.refresh_rounded),
+                  title: Text('重新授权 · ${account.name}'),
+                  onTap: () => Navigator.pop(dialog, account.id),
+                ),
+            ],
           ),
-          for (final account in m.rows)
-            ListTile(
-              leading: const Icon(Icons.refresh_rounded),
-              title: Text('重新授权 · ${account.name}'),
-              onTap: () => Navigator.pop(dialog, account.id),
-            ),
-        ],
-      ),
-    );
+        );
     if (!mounted || id == null) {
       return;
     }
@@ -448,12 +450,23 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  if(ready && m.canUndo)
-                    IconButton(tooltip:'撤销上次切换',icon:const Icon(Icons.undo_rounded),onPressed:m.busy?null:()async{
-                      if(await confirm(context,'撤销上次切换？','请先退出所有 Codex 进程。恢复切换前的登录或未登录状态。','已退出，恢复')){
-                        await m.undo();
-                      }
-                    }),
+                  if (ready && m.canUndo)
+                    IconButton(
+                      tooltip: '撤销上次切换',
+                      icon: const Icon(Icons.undo_rounded),
+                      onPressed: m.busy
+                          ? null
+                          : () async {
+                              if (await confirm(
+                                context,
+                                '撤销上次切换？',
+                                '请先退出所有 Codex 进程。恢复切换前的登录或未登录状态。',
+                                '已退出，恢复',
+                              )) {
+                                await m.undo();
+                              }
+                            },
+                    ),
                   if (ready && m.folder != null)
                     IconButton(
                       tooltip: '同步当前登录',

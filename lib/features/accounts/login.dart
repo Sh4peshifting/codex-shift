@@ -175,11 +175,15 @@ class Library {
         rows.map((e) => e.login.identity).toSet().length != rows.length) {
       throw invalid;
     }
-    final book=Library(rows, json['home'], json['journal']);
-    book.undo=json['undo'];
-    if(book.undo case final Json undo) {
-      if(undo['home'] is! String || undo['target'] is! String || !undo.containsKey('old')) {throw invalid;}
-      if(undo['old']!=null) Login.parse(undo['old']);
+    final book = Library(rows, json['home'], json['journal']);
+    book.undo = json['undo'];
+    if (book.undo case final Json undo) {
+      if (undo['home'] is! String ||
+          undo['target'] is! String ||
+          !undo.containsKey('old')) {
+        throw invalid;
+      }
+      if (undo['old'] != null) Login.parse(undo['old']);
     }
     return book;
   }
