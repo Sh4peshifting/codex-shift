@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../accounts/workspace.dart';
+import '../accounts/manager.dart';
 import '../settings/preferences.dart';
 
 class DesktopTray with TrayListener, WindowListener {
   DesktopTray(this.accounts, this.settings);
-  final Workspace accounts;
+  final Manager accounts;
   final Preferences settings;
   bool _exiting = false;
   Future<void> _updates = Future.value();
@@ -50,12 +50,12 @@ class DesktopTray with TrayListener, WindowListener {
     Menu(
       items: [
         MenuItem(key: 'open', label: '打开 Codex Shift'),
-        if (accounts.profiles.isNotEmpty) MenuItem.separator(),
-        for (final p in accounts.profiles)
+        if (accounts.rows.isNotEmpty) MenuItem.separator(),
+        for (final p in accounts.rows)
           MenuItem(
             key: 'profile-${p.id}',
-            label: '${p.id == accounts.current ? '✓ ' : ''}${p.name} · 演示',
-            disabled: p.id == accounts.current || p.health != Health.saved,
+            label: '${p.active ? '✓ ' : ''}${p.name}',
+            disabled: p.active || accounts.busy || accounts.recovering,
           ),
         MenuItem.separator(),
         MenuItem(key: 'exit', label: '退出'),
@@ -96,7 +96,12 @@ class DesktopTray with TrayListener, WindowListener {
 
   Future<void> _quit() async {
     if (_exiting) return;
+    if (accounts.busy) {
+      await _open();
+      return;
+    }
     _exiting = true;
+    accounts.lock();
     await settings.pending;
     await _updates;
     await _disable();
@@ -118,13 +123,14 @@ class DesktopTray with TrayListener, WindowListener {
   void onTrayIconRightMouseDown() => trayManager.popUpContextMenu();
 
   @override
-  void onTrayMenuItemClick(MenuItem menuItem) {
+  void onTrayMenuItemClick(MenuItem menuItem) async {
     final key = menuItem.key ?? '';
     if (key == 'open') _open();
     if (key == 'exit') _quit();
     if (key.startsWith('profile-')) {
-      final id = int.tryParse(key.substring(8));
-      if (id != null) accounts.activate(id);
+      await _open();
+      final item=accounts.rows.where((row)=>row.id==key.substring(8)).firstOrNull;
+      if (item!=null) await accounts.requestSwitch?.call(item);
     }
   }
 }

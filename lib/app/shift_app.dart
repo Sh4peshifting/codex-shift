@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../features/accounts/accounts_page.dart';
+import '../features/accounts/manager.dart';
+import '../features/accounts/vault_page.dart';
 import '../features/accounts/workspace.dart';
 import '../features/settings/preferences.dart';
 import '../features/settings/settings_page.dart';
@@ -9,7 +11,8 @@ import '../features/usage/usage_page.dart';
 import 'design.dart';
 
 class ShiftApp extends StatelessWidget {
-  const ShiftApp(this.accounts, this.settings, {super.key});
+  const ShiftApp(this.accounts, this.settings, {this.manager, super.key});
+  final Manager? manager;
   final Workspace accounts;
   final Preferences settings;
   @override
@@ -24,13 +27,14 @@ class ShiftApp extends StatelessWidget {
       theme: shiftTheme(Brightness.light),
       darkTheme: shiftTheme(Brightness.dark),
       themeMode: settings.theme,
-      home: _Shell(accounts, settings),
+      home: _Shell(accounts, settings, manager),
     ),
   );
 }
 
 class _Shell extends StatefulWidget {
-  const _Shell(this.accounts, this.settings);
+  const _Shell(this.accounts, this.settings, this.manager);
+  final Manager? manager;
   final Workspace accounts;
   final Preferences settings;
   @override
@@ -115,7 +119,7 @@ class _ShellState extends State<_Shell> {
                     ),
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: Tag('预览版  0.1.0'),
+                      child: Tag('预览版  0.2.0'),
                     ),
                   ],
                 ),
@@ -130,9 +134,10 @@ class _ShellState extends State<_Shell> {
                       index: page,
                       sizing: StackFit.expand,
                       children: [
-                        AccountsPage(widget.accounts),
+                        if (widget.manager == null) AccountsPage(widget.accounts)
+                        else VaultPage(widget.manager!),
                         const UsagePage(),
-                        SettingsPage(widget.settings, widget.accounts),
+                        SettingsPage(widget.settings, widget.accounts, manager:widget.manager),
                       ],
                     ),
                   ),

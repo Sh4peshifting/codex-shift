@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../accounts/manager.dart';
+import '../accounts/vault_dialogs.dart';
 import '../accounts/workspace.dart';
 import 'preferences.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage(this.settings, this.accounts, {super.key});
+  const SettingsPage(this.settings, this.accounts, {this.manager, super.key});
+  final Manager? manager;
   final Preferences settings;
   final Workspace accounts;
 
@@ -80,7 +83,7 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 16),
-      Panel(
+      if(manager!=null) VaultSettings(manager!) else Panel(
         child: ListenableBuilder(
           listenable: accounts,
           builder: (context, _) => Column(

@@ -116,7 +116,7 @@ class _AccountsPageState extends State<AccountsPage> {
           child: SingleChildScrollView(
             child: Column(
               children: [
-                const _WelcomeArt(),
+                const WelcomeArt(),
                 const SizedBox(height: 18),
                 Text(
                   '添加第一个账号',
@@ -388,8 +388,8 @@ class _Detail extends StatelessWidget {
   }
 }
 
-class _WelcomeArt extends StatelessWidget {
-  const _WelcomeArt();
+class WelcomeArt extends StatelessWidget {
+  const WelcomeArt();
   @override
   Widget build(BuildContext context) {
     Widget card(double angle, Color shade, IconData icon) => Transform.rotate(

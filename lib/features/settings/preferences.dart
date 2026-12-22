@@ -23,7 +23,9 @@ class Preferences extends ChangeNotifier {
 
   static Preferences fromArgs(List<String> args) {
     var base = File(Platform.resolvedExecutable).parent;
-    if (Platform.isMacOS) base = base.parent.parent.parent;
+    if (Platform.isMacOS) {
+      base = Directory(path.join(Platform.environment['HOME']!, 'Library', 'Application Support', 'Codex Shift'));
+    }
     final index = args.indexOf('--data-dir');
     if (index >= 0 &&
         (index + 1 >= args.length || args[index + 1].trim().isEmpty)) {
