@@ -10,6 +10,8 @@ import '../features/settings/settings_page.dart';
 import '../features/usage/usage_page.dart';
 import 'design.dart';
 
+const _version = String.fromEnvironment('SHIFT_VERSION', defaultValue: 'dev');
+
 class ShiftApp extends StatelessWidget {
   const ShiftApp(this.accounts, this.settings, {this.manager, super.key});
   final Manager? manager;
@@ -119,7 +121,7 @@ class _ShellState extends State<_Shell> {
                     ),
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: Tag('预览版  0.2.0'),
+                      child: Tag('预览版  $_version'),
                     ),
                   ],
                 ),
