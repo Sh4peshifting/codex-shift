@@ -9,7 +9,17 @@ import 'private_files.dart';
 const cancelled = Problem('已取消授权');
 const loginFailed = Problem('官方授权未完成，请确认所选程序是 Codex CLI，稍后重试');
 
+typedef LaunchLogin = Future<Process> Function(
+  String executable, List<String> args, String directory, Map<String,String> env,
+);
+
 class OfficialLogin {
+  OfficialLogin({this.launch=_start});
+  final LaunchLogin launch;
+
+  static Future<Process> _start(String executable,List<String> args,String directory,Map<String,String> env) =>
+    Process.start(executable,args,workingDirectory:directory,environment:env,includeParentEnvironment:false);
+
   final _cancelled = Completer<void>();
 
   void cancel() {
@@ -39,12 +49,11 @@ class OfficialLogin {
               key.toUpperCase().startsWith('OPENAI_'),
         )
         ..['CODEX_HOME'] = folder.path;
-      child = await Process.start(
+      child = await launch(
         executable,
         ['-c', 'cli_auth_credentials_store="file"', 'login'],
-        workingDirectory: folder.path,
-        environment: env,
-        includeParentEnvironment: false,
+        folder.path,
+        env,
       );
       unawaited(child.stdout.drain<void>());
       unawaited(child.stderr.drain<void>());
