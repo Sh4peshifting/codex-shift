@@ -6,8 +6,37 @@ import 'package:toml/toml.dart';
 
 import 'private_files.dart';
 
-const noFileMode = Problem('请确认官方客户端明确使用 file 模式，未受组织策略限制');
+const noFileMode = Problem('请检查文件凭证模式与组织策略');
 const running = Problem('请先关闭 Codex、相关 CLI、扩展及后台服务，再重试');
+
+Directory? defaultHome(Map<String, String> env, {required bool windows}) {
+  final override = env['CODEX_HOME'];
+  if (override != null && override.trim().isNotEmpty) {
+    return p.isAbsolute(override) ? Directory(override) : null;
+  }
+  final profile = env[windows ? 'USERPROFILE' : 'HOME'];
+  if (profile == null || !p.isAbsolute(profile)) return null;
+  return Directory(p.join(profile, '.codex'));
+}
+
+bool blocksSwitch(String process, {required bool windows}) {
+  final name = process.toLowerCase();
+  if (const {'codex_shift.exe', 'codex_shift', 'codex shift'}.contains(name)) {
+    return false;
+  }
+  if (windows && const {
+    'codex-windows-sandbox-service.exe',
+    'codex-windows-sandbox-setup.exe',
+    'codex-windows-managed-deny-probe.exe',
+    'codex-command-runner.exe',
+  }.contains(name)) {
+    return false;
+  }
+  if (!windows && name == 'codex-linux-sandbox') return false;
+  return RegExp(
+    r'^codex($|[.\s_-])|^openai[.]codex|^app-server($|[.])',
+  ).hasMatch(name);
+}
 
 Future<void> ensureStopped() async {
   final win = Platform.isWindows;
@@ -24,15 +53,7 @@ Future<void> ensureStopped() async {
     final process = win
         ? row.split('","').first.replaceAll('"', '')
         : p.basename(row.trim());
-    final name = process.toLowerCase();
-    if (name == 'codex_shift.exe' ||
-        name == 'codex_shift' ||
-        name == 'codex shift') {
-      continue;
-    }
-    if (RegExp(
-      r'^codex($|[.\s_-])|^openai[.]codex|^app-server($|[.])',
-    ).hasMatch(name)) {
+    if (blocksSwitch(process, windows: win)) {
       throw running;
     }
   }
@@ -53,16 +74,16 @@ class CodexHome {
       throw unsafe;
     }
     final config = await readSmall(File(p.join(home, 'config.toml')));
-    if (config == null) {
-      throw noFileMode;
-    }
     try {
-      final map = TomlDocument.parse(config).toMap();
-      if (map['cli_auth_credentials_store'] != 'file' ||
-          map['forced_chatgpt_workspace_id'] != null ||
-          map['forced_login_method'] != null ||
-          map['chatgpt_base_url'] != null ||
-          map['profile'] != null) {
+      final map = config == null ? {} : TomlDocument.parse(config).toMap();
+      bool restricted(Map settings) =>
+          (settings['cli_auth_credentials_store'] ?? 'file') != 'file' ||
+          settings['forced_chatgpt_workspace_id'] != null ||
+          settings['forced_login_method'] != null ||
+          settings['chatgpt_base_url'] != null;
+      final profiles = map['profiles'] as Map?;
+      if (restricted(map) ||
+          (profiles != null && profiles.values.any((v) => restricted(v as Map)))) {
         throw noFileMode;
       }
       for (final filename in ['managed_config.toml', 'requirements.toml']) {

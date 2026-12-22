@@ -30,8 +30,9 @@ class AccountView {
 }
 
 class Manager extends ChangeNotifier {
-  Manager(this._vault, {this.makeHome = _home});
+  Manager(this._vault, {this.makeHome = _home, this.suggestedHome});
   final Vault _vault;
+  final Directory? suggestedHome;
   static CodexHome _home(Directory dir) => CodexHome(dir);
   final CodexHome Function(Directory) makeHome;
   StorageMode? mode, previous;
@@ -141,6 +142,19 @@ class Manager extends ChangeNotifier {
     }
   }
 
+  Future<void> _useDefault(Library book) async {
+    final dir = suggestedHome;
+    if (book.home != null || dir == null || !await dir.exists()) return;
+    try {
+      await makeHome(dir).verify(_vault.root);
+      book.home = await canonical(dir);
+    } catch (_) {
+      // Keep explicit folder selection available for unsupported homes.
+      return;
+    }
+    await _vault.save(book.encode());
+  }
+
   Future<void> _publish() async {
     if (!opened) {
       rows = const [];
@@ -225,6 +239,7 @@ class Manager extends ChangeNotifier {
       throw locked;
     }
     await _vault.configure(kind, password: password, confirmed: confirmed);
+    await _useDefault(await _book());
   });
 
   Future<bool> removePrevious() => _run('清理旧库', _vault.discardPrevious);
@@ -232,7 +247,7 @@ class Manager extends ChangeNotifier {
   Future<bool> unlock([String? password]) async {
     final ok = await _run('正在解锁', () async {
       final state = await _vault.unlock(password, mode);
-      Library.decode(state);
+      await _useDefault(Library.decode(state));
     });
     if (ok && !recovering && folder != null) await sync();
     return ok;

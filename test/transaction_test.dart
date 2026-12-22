@@ -60,6 +60,36 @@ void main() {
     }),
   );
 
+  test('Accept default file storage but reject overrides and invalid TOML', () async {
+    await config.delete();
+    await client.verify(vault.root);
+    await config.writeAsString('model = "fixture"');
+    await client.verify(vault.root);
+    for (final value in ['[profiles.work]\ncli_auth_credentials_store="keyring"', 'broken = [']) {
+      await config.writeAsString(value);
+      await expectLater(client.verify(vault.root), throwsA(noFileMode));
+    }
+    await config.writeAsString(settings);
+  });
+
+  test('Use explicit home before user profile', () {
+    for (final windows in [true, false]) {
+      final env = {windows ? 'USERPROFILE' : 'HOME': root.path};
+      expect(defaultHome(env, windows: windows)!.parent.path, root.path);
+      env['CODEX_HOME'] = home.path;
+      expect(defaultHome(env, windows: windows)!.path, home.path);
+    }
+  });
+
+  test('Distinguish persistent sandbox helpers from possible writers', () {
+    expect(blocksSwitch('Codex-Windows-Sandbox-Service.exe', windows: true), isFalse);
+    expect(blocksSwitch('codex-linux-sandbox', windows: false), isFalse);
+    expect(blocksSwitch('sandbox-exec', windows: false), isFalse);
+    for (final writer in ['Codex.exe', 'Codex Helper', 'codex', 'app-server', 'codex-unknown']) {
+      expect(blocksSwitch(writer, windows: true), isTrue);
+    }
+  });
+
   test(
     'Refresh then switch A to B and back, preserving latest version',
     () async {
