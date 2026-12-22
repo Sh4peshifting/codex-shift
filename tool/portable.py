@@ -56,9 +56,8 @@ if mac:
     subprocess.run(['lipo', '-create', stage / 'amd64', stage / 'arm64',
                     '-output', output], check=True)
     subprocess.run(['codesign', '--force', '--sign', '-', output], check=True)
-    subprocess.run(['lipo', '-verify_arch', 'x86_64', 'arm64', output], check=True)
-    subprocess.run(['lipo', '-verify_arch', 'x86_64', 'arm64',
-                    bundle / 'Contents/MacOS/Codex Shift'], check=True)
+    for binary in [output, bundle / 'Contents/MacOS/Codex Shift']:
+        subprocess.run(['lipo', binary, '-verify_arch', 'x86_64', 'arm64'], check=True)
 
 checksum = hashlib.sha256(output.read_bytes()).hexdigest()
 (dist / 'SHA256SUMS').write_bytes(f'{checksum}  {output.name}\n'.encode())

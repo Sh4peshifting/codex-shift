@@ -95,12 +95,20 @@ jobs:
         run: |
           version=$(awk '/^version:/{print $2}' pubspec.yaml)
           echo "BUNDLE=codex-shift-$version-${{ matrix.target }}-${{ matrix.arch }}" >> "$GITHUB_ENV"
-          test -z "$(gofmt -l tool/launcher.go)"
-          python3 tool/portable.py
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            test -z "$(gofmt -l tool/launcher.go)"
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python tool/portable.py
+          else
+            python3 tool/portable.py
+          fi
       - name: Verify isolated launches with default and custom data paths
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a python3 tool/check_portable.py
+          elif [[ "$RUNNER_OS" == Windows ]]; then
+            python tool/check_portable.py
           else
             python3 tool/check_portable.py
           fi
