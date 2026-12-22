@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
 import '../../platform/session_file.dart';
+import '../accounts/manager.dart';
 import 'usage.dart';
 
 class UsagePage extends StatefulWidget {
-  const UsagePage({super.key});
+  const UsagePage({this.manager, super.key});
+  final Manager? manager;
   @override
   State<UsagePage> createState() => _UsagePageState();
 }
@@ -44,12 +46,34 @@ class _UsagePageState extends State<UsagePage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) {
+    final manager = widget.manager;
+    if (manager == null) return content();
+    return ListenableBuilder(listenable: manager, builder: (_, _) => content());
+  }
+
+  Widget content() {
+    final m = widget.manager;
+    final automatic = m != null && source == null;
+    final samples = <(String, Usage)>[
+      if (m != null && source == null) ...[
+        for (final item in m.rows)
+          for (final sample in m.usage(item.id)) (item.name, sample),
+        for (final sample in m.usage(null)) ('未知账号', sample),
+      ] else
+        for (final sample in results) ('未知账号', sample),
+    ];
+    return ListView(
     children: [
       PageTitle(
         '本地用量',
         action: source == null
-            ? null
+            ? m == null ? null : IconButton(
+                tooltip: '重新扫描本地会话',
+                onPressed: !m.opened || m.recovering || m.busy || m.folder == null
+                    ? null : () => m.sync(),
+                icon: const Icon(Icons.refresh_rounded),
+              )
             : Wrap(
                 children: [
                   IconButton(
@@ -89,7 +113,9 @@ class _UsagePageState extends State<UsagePage> {
                 Text('Codex 会话', style: context.type.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  '只读 JSONL 末尾 4 MiB · 不保存对话内容',
+                  automatic
+                      ? !m.opened ? '解锁凭证库后自动读取' : m.folder == null ? '请连接 Codex 目录' : '自动读取 sessions · 仅保留额度快照'
+                      : '只读 JSONL 末尾 4 MiB · 不保存对话内容',
                   style: TextStyle(color: context.muted),
                 ),
               ],
@@ -105,9 +131,9 @@ class _UsagePageState extends State<UsagePage> {
       const SizedBox(height: 24),
       if (busy)
         const LinearProgressIndicator()
-      else if (source != null && results.isEmpty)
+      else if ((automatic || source != null) && samples.isEmpty)
         const Center(child: Text('暂无完整额度记录')),
-      for (final r in results)
+      for (final (label, r) in samples)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Panel(
@@ -120,7 +146,7 @@ class _UsagePageState extends State<UsagePage> {
                   children: [
                     Tag(r.limit),
                     if (r.plan != null) Tag(r.plan!),
-                    Tag('未知账号', color: context.muted),
+                    Tag(label, color: context.muted),
                     if (r.reset != null && !r.reset!.isAfter(DateTime.now()))
                       Tag('已过期', color: context.colors.error),
                   ],
@@ -133,7 +159,7 @@ class _UsagePageState extends State<UsagePage> {
                   runSpacing: 6,
                   children: [
                     Text(
-                      '采集  ${time(r.at)}',
+                      '更新  ${time(r.at)}',
                       style: TextStyle(color: context.muted),
                     ),
                     if (r.reset != null)
@@ -149,4 +175,5 @@ class _UsagePageState extends State<UsagePage> {
         ),
     ],
   );
+  }
 }

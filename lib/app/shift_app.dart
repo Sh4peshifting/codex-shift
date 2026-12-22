@@ -138,7 +138,7 @@ class _ShellState extends State<_Shell> {
                           AccountsPage(widget.accounts)
                         else
                           VaultPage(widget.manager!),
-                        const UsagePage(),
+                        UsagePage(manager: widget.manager),
                         SettingsPage(
                           widget.settings,
                           widget.accounts,

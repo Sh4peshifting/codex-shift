@@ -339,6 +339,14 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
             ],
           ),
           const Divider(height: 36),
+          for (final sample in m.usage(item.id)) ...[
+            Meter('${sample.limit} · ${sample.duration}已用', sample.percent),
+            const SizedBox(height: 6),
+            Text('用量更新  ${sample.at.toString().split('.').first}'),
+            if (sample.reset != null)
+              Text('${sample.reset!.isAfter(DateTime.now()) ? '重置' : '已过期'}  ${sample.reset.toString().split('.').first}'),
+            const SizedBox(height: 16),
+          ],
           Text('来源  ${item.source}'),
           Text('更新时间  ${item.updated.toString().split('.').first}'),
           Text('访问令牌到期  ${expiry?.toString().split('.').first ?? '未知'}'),

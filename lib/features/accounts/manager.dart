@@ -7,7 +7,10 @@ import 'package:path/path.dart' as p;
 import '../../platform/codex_home.dart';
 import '../../platform/official_login.dart';
 import '../../platform/private_files.dart';
+import '../../platform/session_monitor.dart';
 import '../switching/transaction.dart';
+import '../usage/history.dart';
+import '../usage/usage.dart';
 import '../vault/envelope.dart';
 import '../vault/vault.dart';
 import 'login.dart';
@@ -51,6 +54,11 @@ class Manager extends ChangeNotifier {
   bool get authorizing => _login != null;
   void cancel() => _login?.cancel();
   String? _current;
+  SessionMonitor? _monitor;
+  UsageHistory _usage = UsageHistory();
+  List<Usage> usage(String? id) => opened ? _usage.forAccount(id) : [];
+  bool _scanning = false;
+  int _revision = 0;
   Timer? _debounce, _periodic;
   StreamSubscription<FileSystemEvent>? _events;
   String? _watching;
@@ -69,6 +77,8 @@ class Manager extends ChangeNotifier {
   }
 
   void _stop() {
+    _monitor?.dispose();
+    _monitor = null;
     _periodic?.cancel();
     _debounce?.cancel();
     unawaited(_events?.cancel());
@@ -82,6 +92,7 @@ class Manager extends ChangeNotifier {
     }
     _stop();
     _vault.lock();
+    _usage = UsageHistory();
     rows = const [];
     _current = null;
     _recovery = null;
@@ -119,10 +130,13 @@ class Manager extends ChangeNotifier {
       }
     }
 
+    _monitor = SessionMonitor(scan);
+    _monitor!.schedule();
     _periodic = Timer.periodic(const Duration(seconds: 45), (_) => scan());
     try {
       _events = Directory(path).watch().listen(
         (event) {
+          if (p.basename(event.path) == 'sessions') _monitor?.schedule();
           if (p.basename(event.path) != 'auth.json' &&
               !(event is FileSystemMoveEvent &&
                   event.destination != null &&
@@ -165,6 +179,7 @@ class Manager extends ChangeNotifier {
       return;
     }
     final book = Library.decode(await _vault.read());
+    _usage = book.history;
     mode = _vault.mode;
     previous = await _vault.previous();
     folder = book.home;
@@ -193,6 +208,7 @@ class Manager extends ChangeNotifier {
       return false;
     }
     if (title == null) _background = Completer<void>();
+    _revision++;
     busy = true;
     operation = title;
     if (title != null) {
@@ -285,6 +301,10 @@ class Manager extends ChangeNotifier {
     if (book.journal != null && !p.equals(actual, book.home!)) {
       throw recoveryNeeded;
     }
+    if (book.home != actual) {
+      book.history = UsageHistory();
+      book.undo = null;
+    }
     book.home = actual;
     _current = null;
     await _vault.save(book.encode());
@@ -295,12 +315,10 @@ class Manager extends ChangeNotifier {
     _current = null;
     await _withHome(book, (tx) async {
       final raw = await tx.home.stable();
-      if (raw == null) {
-        return;
-      }
-      final live = Login.parse(raw);
+      final live = raw == null ? null : Login.parse(raw);
       _current = book.match(live)?.id;
-      if (Transaction.synchronize(book, live)) {
+      final changedOwner = book.history.observe(_current, DateTime.now());
+      if ((live != null && Transaction.synchronize(book, live)) || changedOwner) {
         if (await readSmall(tx.home.auth) != raw) {
           throw changed;
         }
@@ -309,10 +327,50 @@ class Manager extends ChangeNotifier {
     });
   }
 
-  Future<bool> sync({bool quiet = false}) =>
-      _run(quiet ? null : '同步当前登录', () async {
-        await _sync(await _book());
-      });
+  Future<bool> sync({bool quiet = false}) async {
+    late Library book;
+    final ok = await _run(quiet ? null : '同步当前登录', () async {
+      book = await _book();
+      await _sync(book);
+    });
+    if (ok && !recovering && opened && book.home == folder) {
+      final accounts = {for (final r in book.rows) r.id: r.login.identity};
+      unawaited(_refreshUsage(book.history, accounts));
+    }
+    return ok;
+  }
+
+  Future<void> _refreshUsage(UsageHistory history, Map<String, Identity> accounts) async {
+    final monitor = _monitor;
+    if (monitor == null || _closed) return;
+    if (_scanning) {
+      monitor.schedule();
+      return;
+    }
+    _scanning = true;
+    final revision = _revision;
+    try {
+      final result = await scanSessions(p.join(folder!, 'sessions'), monitor.cursors, history, accounts);
+      if (_closed || monitor != _monitor || !opened || recovering) return;
+      if (_revision != revision || busy) {
+        monitor.schedule();
+        return;
+      }
+      if (result.changed) {
+        final saved = await _run(null, () async {
+          final current = await _book();
+          current.history = result.history;
+          await _vault.save(current.encode());
+        });
+        if (!saved || monitor != _monitor) return;
+      }
+      monitor.update(result);
+    } catch (_) {
+      // Keep the last known values and retry on the next periodic scan.
+    } finally {
+      _scanning = false;
+    }
+  }
 
   Future<bool> saveCurrent(String name) => _run('保存当前登录', () async {
     final book = await _book();
@@ -325,8 +383,10 @@ class Manager extends ChangeNotifier {
       if (await readSmall(tx.home.auth) != raw) {
         throw changed;
       }
+      book.history.observe(item.id, DateTime.now());
       await _vault.save(book.encode());
       _current = item.id;
+      _monitor?.schedule();
     });
   });
 
@@ -343,6 +403,7 @@ class Manager extends ChangeNotifier {
         throw const Problem('当前账号不能删除，请先切换或在 Codex 退出登录');
       }
       book.rows.remove(book.byId(id));
+      book.history.forget(id);
       final old = book.undo?['old'] as String?;
       if (book.undo?['target'] == id ||
           (old != null && book.match(Login.parse(old)) == null)) {
