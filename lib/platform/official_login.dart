@@ -35,7 +35,7 @@ class OfficialLogin {
         !await File(executable).exists()) {
       throw loginFailed;
     }
-    final folder = await privateTemp(vault);
+    final folder = await privateTemp(vault.absolute);
     Process? child;
     bool exited = false;
     try {
