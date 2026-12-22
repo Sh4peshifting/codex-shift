@@ -14,6 +14,12 @@ import 'platform/key_store.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = Preferences.fromArgs(args);
+  final expected = Platform.environment['CODEX_SHIFT_TEST_DIR'];
+  if (expected != null && Preferences.arguments(args).contains('--check-launch')) {
+    runApp(ShiftApp(Workspace(), Preferences()));
+    await WidgetsBinding.instance.endOfFrame;
+    exit(settings.directory?.path == expected ? 23 : 24);
+  }
   await settings.load();
   final root = settings.directory;
   if (root == null) {

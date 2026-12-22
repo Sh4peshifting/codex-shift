@@ -46,6 +46,10 @@ jobs:
           flutter-version: '3.38.5'
           channel: stable
           cache: true
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        with:
+          go-version: '1.25.x'
+          cache: false
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -87,34 +91,18 @@ jobs:
             settings.png
           retention-days: 7
           if-no-files-found: error
-      - name: Package desktop bundle
+      - name: Build portable launcher and SHA-256 manifest
         run: |
           version=$(awk '/^version:/{print $2}' pubspec.yaml)
-          name="codex-shift-$version-${{ matrix.target }}-${{ matrix.arch }}"
-          echo "BUNDLE=$name" >> "$GITHUB_ENV"
-          mkdir dist
-          case "${{ matrix.target }}" in
-            windows)
-              cd build/windows/x64/runner/Release
-              test -f codex_shift.exe
-              7z a -tzip "../../../../../dist/$name.zip" .
-              ;;
-            linux)
-              test -x build/linux/x64/release/bundle/codex_shift
-              tar -czf "dist/$name.tar.gz" -C build/linux/x64/release/bundle .
-              ;;
-            macos)
-              app=(build/macos/Build/Products/Release/*.app)
-              ditto -c -k --keepParent "${app[0]}" "dist/$name.zip"
-              ;;
-          esac
-      - name: Compute SHA-256
+          echo "BUNDLE=codex-shift-$version-${{ matrix.target }}-${{ matrix.arch }}" >> "$GITHUB_ENV"
+          test -z "$(gofmt -l tool/launcher.go)"
+          python3 tool/portable.py
+      - name: Verify isolated launches with default and custom data paths
         run: |
-          cd dist
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            shasum -a 256 "$BUNDLE".* > SHA256SUMS
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python3 tool/check_portable.py
           else
-            sha256sum "$BUNDLE".* > SHA256SUMS
+            python3 tool/check_portable.py
           fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
