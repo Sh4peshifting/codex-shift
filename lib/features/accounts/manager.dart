@@ -127,7 +127,11 @@ class Manager extends ChangeNotifier {
     _stop();
     _watching = path;
     void scan() {
-      if (!_closed && !busy && opened && !recovering && path == folder) {
+      if (busy && path == folder) {
+        _monitor?.schedule();
+        return;
+      }
+      if (!_closed && opened && !recovering && path == folder) {
         unawaited(sync(quiet: true));
       }
     }
