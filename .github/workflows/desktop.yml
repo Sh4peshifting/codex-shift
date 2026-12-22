@@ -82,7 +82,7 @@ jobs:
           name: linux-preview
           path: |
             preview.png
-            accounts.png
+            modes.png
             usage.png
             settings.png
           retention-days: 7

@@ -23,8 +23,11 @@ if [[ "$(identify -format '%wx%h' preview.png)" == 1280x720 ]]; then
     sleep 1
     import -window "$window" "$3.png"
   }
-  capture_page 738 421 accounts
-  xdotool key Escape
+  # Inspect the real first-use storage choices without creating a vault.
+  capture_page 738 354 modes
+  delta=$(compare -metric AE preview.png modes.png null: 2>&1 || true)
+  test "$delta" -gt 50000
+  xdotool mousemove --window "$window" 210 80 click 1
   sleep 1
   capture_page 77 170 usage
   capture_page 77 226 settings
