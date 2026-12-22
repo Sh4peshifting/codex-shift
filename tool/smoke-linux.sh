@@ -23,7 +23,9 @@ if [[ "$(identify -format '%wx%h' preview.png)" == 1280x720 ]]; then
     sleep 1
     import -window "$window" "$3.png"
   }
-  capture_page 738 527 accounts
+  capture_page 738 421 accounts
+  xdotool key Escape
+  sleep 1
   capture_page 77 170 usage
   capture_page 77 226 settings
 fi
