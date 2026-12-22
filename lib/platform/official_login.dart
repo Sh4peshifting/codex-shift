@@ -9,16 +9,30 @@ import 'private_files.dart';
 const cancelled = Problem('已取消授权');
 const loginFailed = Problem('官方授权未完成，请确认所选程序是 Codex CLI，稍后重试');
 
-typedef LaunchLogin = Future<Process> Function(
-  String executable, List<String> args, String directory, Map<String,String> env,
-);
+typedef LaunchLogin =
+    Future<Process> Function(
+      String executable,
+      List<String> args,
+      String directory,
+      Map<String, String> env,
+    );
 
 class OfficialLogin {
-  OfficialLogin({this.launch=_start});
+  OfficialLogin({this.launch = _start});
   final LaunchLogin launch;
 
-  static Future<Process> _start(String executable,List<String> args,String directory,Map<String,String> env) =>
-    Process.start(executable,args,workingDirectory:directory,environment:env,includeParentEnvironment:false);
+  static Future<Process> _start(
+    String executable,
+    List<String> args,
+    String directory,
+    Map<String, String> env,
+  ) => Process.start(
+    executable,
+    args,
+    workingDirectory: directory,
+    environment: env,
+    includeParentEnvironment: false,
+  );
 
   final _cancelled = Completer<void>();
 
