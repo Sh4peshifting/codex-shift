@@ -18,7 +18,7 @@ Future<void> ensureStopped() async {
   for(final row in names){
     final process=win?row.split('","').first.replaceAll('"',''):p.basename(row.trim());
     final name=process.toLowerCase();
-    if(name=='codex_shift.exe' || name=='codex_shift' || name=='codex shift') continue;
+    if(name=='codex_shift.exe' || name=='codex_shift' || name=='codex shift') { continue; }
     if(RegExp(r'^codex($|[.\s_-])|^openai[.]codex|^app-server($|[.])').hasMatch(name)) {
       throw running;
     }
@@ -34,7 +34,7 @@ class CodexHome {
   Future<void> verify(Directory data) async {
     final home=await canonical(dir);
     final vault=await canonical(data);
-    if(!p.equals(home,p.normalize(dir.absolute.path)) || p.equals(vault,home) ||
+    if(p.equals(vault,home) ||
         p.isWithin(home,vault) || p.isWithin(vault,home)) { throw unsafe; }
     final config=await readSmall(File(p.join(home,'config.toml')));
     if(config==null) { throw noFileMode; }

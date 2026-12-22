@@ -56,7 +56,7 @@ class Envelope {
   static StorageMode inspect(Json frame) {
     final h=frame['header'];
     if(h is! Json || h['format']!='shift/1' || h['id'] is! String ||
-        !RegExp(r'^[A-Za-z0-9_-]{24}$').hasMatch(h['id'])) throw invalid;
+        !RegExp(r'^[A-Za-z0-9_-]{24}$').hasMatch(h['id'])) { throw invalid; }
     final mode=StorageMode.values.where((m)=>m.name==h['mode']).firstOrNull;
     if(mode==null || frame.length!=2) { throw invalid; }
     if(mode==StorageMode.plain) {

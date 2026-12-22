@@ -45,8 +45,15 @@ Future<String?> readSmall(File file, {int limit=1024*1024}) async {
 Future<String> canonical(Directory folder) async {
   final name=p.normalize(folder.absolute.path);
   if(await FileSystemEntity.isLink(name)) { throw unsafe; }
-  final resolved=await folder.resolveSymbolicLinks();
-  if(Platform.isWindows && (resolved.startsWith(r'\\') || !p.equals(resolved,name))) { throw unsafe; }
+  var resolved=await folder.resolveSymbolicLinks();
+  if(Platform.isWindows) {
+    // Dart may expand a short TEMP name or return a Win32 extended path.
+    if(resolved.startsWith(r'\\?\')) resolved=resolved.substring(4);
+    if(!RegExp(r'^[A-Za-z]:\\').hasMatch(resolved)) { throw unsafe; }
+    for(var part=folder.absolute; part.path!=part.parent.path; part=part.parent) {
+      if(await FileSystemEntity.isLink(part.path)) { throw unsafe; }
+    }
+  }
   return resolved;
 }
 
