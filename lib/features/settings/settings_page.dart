@@ -32,8 +32,9 @@ class SettingsPage extends StatelessWidget {
                 '${m.mode == StorageMode.plain ? '明文副本包含可直接使用的登录凭证。' : ''}',
             '复制并切换',
           ) ||
-          !context.mounted)
+          !context.mounted) {
         return;
+      }
       String? password;
       if (m.mode == StorageMode.password) {
         password = await prompt(context, '验证原密码', secret: true);
@@ -44,8 +45,9 @@ class SettingsPage extends StatelessWidget {
         Directory(path),
         password: password,
       );
-      if (context.mounted)
+      if (context.mounted) {
         notice(context, ok ? '已使用新目录，原目录已保留' : m.error ?? '迁移未完成');
+      }
     } catch (_) {
       if (context.mounted) notice(context, '无法选择目录，可用 --data-dir 指定路径');
     }
