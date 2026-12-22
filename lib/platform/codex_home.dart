@@ -24,12 +24,13 @@ bool blocksSwitch(String process, {required bool windows}) {
   if (const {'codex_shift.exe', 'codex_shift', 'codex shift'}.contains(name)) {
     return false;
   }
-  if (windows && const {
-    'codex-windows-sandbox-service.exe',
-    'codex-windows-sandbox-setup.exe',
-    'codex-windows-managed-deny-probe.exe',
-    'codex-command-runner.exe',
-  }.contains(name)) {
+  if (windows &&
+      const {
+        'codex-windows-sandbox-service.exe',
+        'codex-windows-sandbox-setup.exe',
+        'codex-windows-managed-deny-probe.exe',
+        'codex-command-runner.exe',
+      }.contains(name)) {
     return false;
   }
   if (!windows && name == 'codex-linux-sandbox') return false;
@@ -83,7 +84,8 @@ class CodexHome {
           settings['chatgpt_base_url'] != null;
       final profiles = map['profiles'] as Map?;
       if (restricted(map) ||
-          (profiles != null && profiles.values.any((v) => restricted(v as Map)))) {
+          (profiles != null &&
+              profiles.values.any((v) => restricted(v as Map)))) {
         throw noFileMode;
       }
       for (final filename in ['managed_config.toml', 'requirements.toml']) {

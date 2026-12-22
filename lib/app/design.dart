@@ -159,7 +159,9 @@ void notice(BuildContext context, String message) {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        width: (MediaQuery.sizeOf(context).width - 32).clamp(1.0, 400.0).toDouble(),
+        width: (MediaQuery.sizeOf(context).width - 32)
+            .clamp(1.0, 400.0)
+            .toDouble(),
         behavior: SnackBarBehavior.floating,
         content: Text(message),
       ),

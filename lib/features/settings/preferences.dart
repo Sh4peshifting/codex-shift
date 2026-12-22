@@ -63,7 +63,8 @@ class Preferences extends ChangeNotifier {
       _original = await readSmall(file, limit: 16384);
       if (_original != null) {
         final data = jsonDecode(_original!);
-        if (data['version'] != 1 || !path.isAbsolute(data['directory'])) throw unsafe;
+        if (data['version'] != 1 || !path.isAbsolute(data['directory']))
+          throw unsafe;
         directory = Directory(data['directory']);
         if (!await directory!.exists()) throw unsafe;
       }
@@ -74,7 +75,8 @@ class Preferences extends ChangeNotifier {
     if (home != null) {
       final a = path.normalize(root.absolute.path);
       final b = path.normalize(home.absolute.path);
-      if (path.equals(a,b) || path.isWithin(a,b) || path.isWithin(b,a)) throw unsafe;
+      if (path.equals(a, b) || path.isWithin(a, b) || path.isWithin(b, a))
+        throw unsafe;
     }
     if (!await root.exists()) {
       await root.create(recursive: true);
@@ -92,7 +94,8 @@ class Preferences extends ChangeNotifier {
     notifyListeners();
     try {
       await pending;
-      if (temporary || await readSmall(pointer!, limit: 16384) != _original) throw changed;
+      if (temporary || await readSmall(pointer!, limit: 16384) != _original)
+        throw changed;
       final old = await readSmall(_file, limit: 4096);
       await copy();
       if (old != null) {

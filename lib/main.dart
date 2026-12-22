@@ -16,7 +16,8 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = Preferences.fromArgs(args);
   final expected = Platform.environment['CODEX_SHIFT_TEST_DIR'];
-  if (expected != null && Preferences.arguments(args).contains('--check-launch')) {
+  if (expected != null &&
+      Preferences.arguments(args).contains('--check-launch')) {
     runApp(ShiftApp(Workspace(), Preferences()));
     await WidgetsBinding.instance.endOfFrame;
     exit(settings.directory?.path == expected ? 23 : 24);
@@ -29,31 +30,41 @@ Future<void> start(Preferences settings) async {
   try {
     await settings.prepare(home: home);
   } catch (_) {
-    runApp(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('数据目录不可用，请检查权限或通过 --data-dir 指定可写目录'),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () async {
-                  final path = await getDirectoryPath(confirmButtonText: '使用此数据目录');
-                  if (path != null) await start(Preferences(Directory(path)));
-                },
-                icon: const Icon(Icons.folder_open),
-                label: const Text('选择本次使用的数据目录'),
-              ),
-              TextButton(onPressed: () => start(settings), child: const Text('重试')),
-            ],
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('数据目录不可用，请检查权限或通过 --data-dir 指定可写目录'),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final path = await getDirectoryPath(
+                      confirmButtonText: '使用此数据目录',
+                    );
+                    if (path != null) await start(Preferences(Directory(path)));
+                  },
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('选择本次使用的数据目录'),
+                ),
+                TextButton(
+                  onPressed: () => start(settings),
+                  child: const Text('重试'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
     return;
   }
-  final manager = Manager(Vault(settings.directory!, SystemKeys()), suggestedHome: home);
+  final manager = Manager(
+    Vault(settings.directory!, SystemKeys()),
+    suggestedHome: home,
+  );
   await manager.initialize();
   await DesktopTray(manager, settings).start();
   runApp(ShiftApp(Workspace(), settings, manager: manager));

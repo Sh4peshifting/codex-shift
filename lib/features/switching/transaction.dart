@@ -101,7 +101,10 @@ class Transaction {
       'after': next,
       'home': book.home,
     };
-    book.history.observe(before == null ? null : book.match(Login.parse(before))?.id, DateTime.now());
+    book.history.observe(
+      before == null ? null : book.match(Login.parse(before))?.id,
+      DateTime.now(),
+    );
     record(null);
     book.journal = marker;
     await vault.save(book.encode());

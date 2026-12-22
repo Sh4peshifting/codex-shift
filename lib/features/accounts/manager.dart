@@ -262,44 +262,51 @@ class Manager extends ChangeNotifier {
     await _useDefault(await _book());
   });
 
-  Future<bool> relocate(Preferences settings, Directory parent, {String? password}) =>
-      _run('正在验证新目录', () async {
-        if (mode != null && !opened) throw locked;
-        if (await _vault.previous() != null) throw const Problem('请先清理旧库');
-        if (await _vault.inspect() != mode) throw changed;
-        final state = opened ? await _vault.read() : null;
-        if (state?['journal'] != null) throw recoveryNeeded;
-        final location = await canonical(parent);
-        final source = await canonical(_vault.root);
-        final home = state?['home'] as String? ?? suggestedHome?.path;
-        if (p.equals(source, location) || p.isWithin(source, location) ||
-            (home != null && (p.equals(home, location) || p.isWithin(home, location)))) {
-          throw unsafe;
-        }
-        if (mode == StorageMode.password) {
-          await _vault.unlock(password, mode);
-        }
-        final target = Directory(p.join(location, 'codex-shift-data'));
-        if (await FileSystemEntity.type(target.path, followLinks: false) != FileSystemEntityType.notFound ||
-            (home != null && (p.equals(home, target.path) || p.isWithin(target.path, home)))) {
-          throw const Problem('目标位置已占用或不安全，请选择其他文件夹');
-        }
-        final next = Vault(target, _vault.keys);
-        await next.exclusive(() async {
-          if (await next.inspect() != null) throw changed;
-          await settings.relocate(target, () async {
-            if (state == null) return;
-            await next.configure(mode!, password: password, confirmed: true);
-            await next.save(state);
-            next.lock();
-            final restored = await next.unlock(password, mode);
-            if (jsonEncode(restored) != jsonEncode(state)) throw invalid;
-          });
-        });
-        _stop();
-        _vault.lock();
-        _vault = next;
+  Future<bool> relocate(
+    Preferences settings,
+    Directory parent, {
+    String? password,
+  }) => _run('正在验证新目录', () async {
+    if (mode != null && !opened) throw locked;
+    if (await _vault.previous() != null) throw const Problem('请先清理旧库');
+    if (await _vault.inspect() != mode) throw changed;
+    final state = opened ? await _vault.read() : null;
+    if (state?['journal'] != null) throw recoveryNeeded;
+    final location = await canonical(parent);
+    final source = await canonical(_vault.root);
+    final home = state?['home'] as String? ?? suggestedHome?.path;
+    if (p.equals(source, location) ||
+        p.isWithin(source, location) ||
+        (home != null &&
+            (p.equals(home, location) || p.isWithin(home, location)))) {
+      throw unsafe;
+    }
+    if (mode == StorageMode.password) {
+      await _vault.unlock(password, mode);
+    }
+    final target = Directory(p.join(location, 'codex-shift-data'));
+    if (await FileSystemEntity.type(target.path, followLinks: false) !=
+            FileSystemEntityType.notFound ||
+        (home != null &&
+            (p.equals(home, target.path) || p.isWithin(target.path, home)))) {
+      throw const Problem('目标位置已占用或不安全，请选择其他文件夹');
+    }
+    final next = Vault(target, _vault.keys);
+    await next.exclusive(() async {
+      if (await next.inspect() != null) throw changed;
+      await settings.relocate(target, () async {
+        if (state == null) return;
+        await next.configure(mode!, password: password, confirmed: true);
+        await next.save(state);
+        next.lock();
+        final restored = await next.unlock(password, mode);
+        if (jsonEncode(restored) != jsonEncode(state)) throw invalid;
       });
+    });
+    _stop();
+    _vault.lock();
+    _vault = next;
+  });
 
   Future<bool> removePrevious() => _run('清理旧库', _vault.discardPrevious);
 
@@ -360,7 +367,8 @@ class Manager extends ChangeNotifier {
       _current = book.match(live)?.id;
       final changedOwner = book.history.observe(_current, DateTime.now());
       if (changedOwner) _revision++;
-      if ((live != null && Transaction.synchronize(book, live)) || changedOwner) {
+      if ((live != null && Transaction.synchronize(book, live)) ||
+          changedOwner) {
         if (await readSmall(tx.home.auth) != raw) {
           throw changed;
         }
@@ -382,7 +390,10 @@ class Manager extends ChangeNotifier {
     return ok;
   }
 
-  Future<void> _refreshUsage(UsageHistory history, Map<String, Identity> accounts) async {
+  Future<void> _refreshUsage(
+    UsageHistory history,
+    Map<String, Identity> accounts,
+  ) async {
     final monitor = _monitor;
     if (monitor == null || _closed) return;
     if (_scanning) {
@@ -392,7 +403,12 @@ class Manager extends ChangeNotifier {
     _scanning = true;
     final revision = _revision;
     try {
-      final result = await scanSessions(p.join(folder!, 'sessions'), monitor.cursors, history, accounts);
+      final result = await scanSessions(
+        p.join(folder!, 'sessions'),
+        monitor.cursors,
+        history,
+        accounts,
+      );
       if (_closed || monitor != _monitor || !opened || recovering) return;
       if (_revision != revision || busy) {
         monitor.schedule();

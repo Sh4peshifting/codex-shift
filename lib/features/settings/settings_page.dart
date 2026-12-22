@@ -25,17 +25,27 @@ class SettingsPage extends StatelessWidget {
     try {
       final path = await getDirectoryPath(confirmButtonText: '选择存储位置');
       if (!context.mounted || path == null) return;
-      if (!await confirm(context, '迁移数据并使用新目录？',
-          '将在所选位置新建 codex-shift-data。原目录保留备份。'
-          '${m.mode == StorageMode.plain ? '明文副本包含可直接使用的登录凭证。' : ''}',
-          '复制并切换') || !context.mounted) return;
+      if (!await confirm(
+            context,
+            '迁移数据并使用新目录？',
+            '将在所选位置新建 codex-shift-data。原目录保留备份。'
+                '${m.mode == StorageMode.plain ? '明文副本包含可直接使用的登录凭证。' : ''}',
+            '复制并切换',
+          ) ||
+          !context.mounted)
+        return;
       String? password;
       if (m.mode == StorageMode.password) {
         password = await prompt(context, '验证原密码', secret: true);
         if (password == null) return;
       }
-      final ok = await m.relocate(settings, Directory(path), password: password);
-      if (context.mounted) notice(context, ok ? '已使用新目录，原目录已保留' : m.error ?? '迁移未完成');
+      final ok = await m.relocate(
+        settings,
+        Directory(path),
+        password: password,
+      );
+      if (context.mounted)
+        notice(context, ok ? '已使用新目录，原目录已保留' : m.error ?? '迁移未完成');
     } catch (_) {
       if (context.mounted) notice(context, '无法选择目录，可用 --data-dir 指定路径');
     }
@@ -108,10 +118,19 @@ class SettingsPage extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.folder_outlined),
                 title: const Text('应用数据目录'),
-                subtitle: Text(settings.moving ? '正在迁移' : settings.pointer == null ? '本次指定目录' : '配置与凭证库'),
-                trailing: settings.canMove ? TextButton(
-                  onPressed: () => move(context), child: const Text('更改位置'),
-                ) : null,
+                subtitle: Text(
+                  settings.moving
+                      ? '正在迁移'
+                      : settings.pointer == null
+                      ? '本次指定目录'
+                      : '配置与凭证库',
+                ),
+                trailing: settings.canMove
+                    ? TextButton(
+                        onPressed: () => move(context),
+                        child: const Text('更改位置'),
+                      )
+                    : null,
               ),
             if (settings.temporary)
               Text(

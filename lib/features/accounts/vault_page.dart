@@ -344,7 +344,9 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
             const SizedBox(height: 6),
             Text('用量更新  ${sample.at.toString().split('.').first}'),
             if (sample.reset != null)
-              Text('${sample.reset!.isAfter(DateTime.now()) ? '重置' : '已过期'}  ${sample.reset.toString().split('.').first}'),
+              Text(
+                '${sample.reset!.isAfter(DateTime.now()) ? '重置' : '已过期'}  ${sample.reset.toString().split('.').first}',
+              ),
             const SizedBox(height: 16),
           ],
           Text('来源  ${item.source}'),

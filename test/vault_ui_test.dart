@@ -13,10 +13,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fixtures.dart';
 
 void main() {
-  testWidgets('Account details are masked until explicitly revealed', (tester) async {
+  testWidgets('Account details are masked until explicitly revealed', (
+    tester,
+  ) async {
     final book = Library([], null, null);
-    final item = AccountView(book.add(Login.parse(synthetic('a')), 'A', 'test'), false);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: IdentityLabel(item))));
+    final item = AccountView(
+      book.add(Login.parse(synthetic('a')), 'A', 'test'),
+      false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: IdentityLabel(item))),
+    );
     final full = find.textContaining('a@example.invalid');
     expect(full, findsNothing);
     await tester.tap(find.byTooltip('显示邮箱和工作区'));

@@ -60,17 +60,23 @@ void main() {
     }),
   );
 
-  test('Accept default file storage but reject overrides and invalid TOML', () async {
-    await config.delete();
-    await client.verify(vault.root);
-    await config.writeAsString('model = "fixture"');
-    await client.verify(vault.root);
-    for (final value in ['[profiles.work]\ncli_auth_credentials_store="keyring"', 'broken = [']) {
-      await config.writeAsString(value);
-      await expectLater(client.verify(vault.root), throwsA(noFileMode));
-    }
-    await config.writeAsString(settings);
-  });
+  test(
+    'Accept default file storage but reject overrides and invalid TOML',
+    () async {
+      await config.delete();
+      await client.verify(vault.root);
+      await config.writeAsString('model = "fixture"');
+      await client.verify(vault.root);
+      for (final value in [
+        '[profiles.work]\ncli_auth_credentials_store="keyring"',
+        'broken = [',
+      ]) {
+        await config.writeAsString(value);
+        await expectLater(client.verify(vault.root), throwsA(noFileMode));
+      }
+      await config.writeAsString(settings);
+    },
+  );
 
   test('Use explicit home before user profile', () {
     for (final windows in [true, false]) {
@@ -82,10 +88,19 @@ void main() {
   });
 
   test('Distinguish persistent sandbox helpers from possible writers', () {
-    expect(blocksSwitch('Codex-Windows-Sandbox-Service.exe', windows: true), isFalse);
+    expect(
+      blocksSwitch('Codex-Windows-Sandbox-Service.exe', windows: true),
+      isFalse,
+    );
     expect(blocksSwitch('codex-linux-sandbox', windows: false), isFalse);
     expect(blocksSwitch('sandbox-exec', windows: false), isFalse);
-    for (final writer in ['Codex.exe', 'Codex Helper', 'codex', 'app-server', 'codex-unknown']) {
+    for (final writer in [
+      'Codex.exe',
+      'Codex Helper',
+      'codex',
+      'app-server',
+      'codex-unknown',
+    ]) {
       expect(blocksSwitch(writer, windows: true), isTrue);
     }
   });
