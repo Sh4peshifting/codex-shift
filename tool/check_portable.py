@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as temp:
         status = first.wait(timeout=60)
         if status != 23:
             raise RuntimeError(f'Activation failed ({status})')
+        print('The existing hidden window became visible again.')
 
     # After a complete exit a new instance must accept a different path.
     custom = str(root / '指定 目录')
