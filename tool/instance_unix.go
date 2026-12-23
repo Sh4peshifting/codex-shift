@@ -45,13 +45,13 @@ func claim(cache string) (func() bool, func(), error) {
 				return nil, nil, err
 			}
 			return func() bool {
-				var batch [128]byte
-				n, err := syscall.Read(reader, batch[:])
-				return n > 0 && err == nil
-			}, func() {
-				// Leave the blocking reader to process teardown.
-				lock.Close()
-			}, nil
+					var batch [128]byte
+					n, err := syscall.Read(reader, batch[:])
+					return n > 0 && err == nil
+				}, func() {
+					// Leave the blocking reader to process teardown.
+					lock.Close()
+				}, nil
 		}
 		if !errors.Is(err, syscall.EWOULDBLOCK) {
 			break
