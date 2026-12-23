@@ -20,6 +20,7 @@ assert bundle.is_dir()
 stage = Path('build/portable')
 stage.mkdir(exist_ok=True)
 payload = stage / 'payload.zip'
+(stage / 'go.mod').write_text('module codexshift/launcher\n\ngo 1.25\n')
 shutil.copyfile('tool/launcher.go', stage / 'launcher.go')
 dist = Path('dist')
 dist.mkdir(exist_ok=True)
@@ -47,10 +48,24 @@ digest = hashlib.sha256(payload.read_bytes()).hexdigest()
 flags = f'-s -w -X main.digest={digest}'
 if windows:
     flags += ' -H=windowsgui'
+    # The Go linker includes .syso files only when building the package.
+    shutil.copyfile('assets/shift.ico', stage / 'shift.ico')
+    (stage / 'icon.rc').write_text('1 ICON "shift.ico"\n')
+    if shutil.which('windres'):
+        subprocess.run(['windres', '-F', 'pe-x86-64', '-i', 'icon.rc',
+                        '-O', 'coff', '-o', 'icon_windows_amd64.syso'],
+                       cwd=stage, check=True)
+    else:
+        llvm = Path(os.environ['ProgramFiles']) / 'LLVM/bin'
+        subprocess.run([llvm / 'llvm-rc.exe', '/fo', 'icon.res', 'icon.rc'],
+                       cwd=stage, check=True)
+        subprocess.run([llvm / 'llvm-cvtres.exe', '/machine:x64',
+                        '/out:icon_windows_amd64.syso', 'icon.res'],
+                       cwd=stage, check=True)
 for arch in (['amd64', 'arm64'] if mac else ['amd64']):
     target = stage / arch if mac else output
     subprocess.run(['go', 'build', '-trimpath', '-ldflags', flags, '-o',
-                    str(target), str(stage / 'launcher.go')], check=True,
+                    str(target.resolve()), '.'], cwd=stage, check=True,
                    env=dict(os.environ, GOARCH=arch, CGO_ENABLED='0'))
 if mac:
     subprocess.run(['lipo', '-create', stage / 'amd64', stage / 'arm64',
