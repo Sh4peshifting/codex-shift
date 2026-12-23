@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'app/shift_app.dart';
 import 'features/accounts/manager.dart';
@@ -20,9 +21,26 @@ Future<void> main(List<String> args) async {
       Preferences.arguments(args).contains('--check-launch')) {
     runApp(ShiftApp(Workspace(), Preferences()));
     await WidgetsBinding.instance.endOfFrame;
-    exit(settings.directory?.path == expected ? 23 : 24);
+    if (settings.directory?.path != expected) exit(24);
+    if (Preferences.arguments(args).contains('--check-activation')) {
+      await windowManager.ensureInitialized();
+      await windowManager.hide();
+      if (await windowManager.isVisible()) exit(25);
+      await stdin.first.timeout(const Duration(seconds: 45));
+      await showMainWindow();
+      if (!await windowManager.isVisible()) exit(26);
+    }
+    exit(23);
   }
   await start(settings);
+  if (Platform.environment.containsKey('CODEX_SHIFT_DIR')) {
+    await windowManager.ensureInitialized();
+    await WidgetsBinding.instance.endOfFrame;
+    stdin.listen((bytes) async {
+      if (!bytes.contains(1)) return;
+      await showMainWindow();
+    });
+  }
 }
 
 Future<void> start(Preferences settings) async {

@@ -98,14 +98,14 @@ jobs:
       - name: Build portable launcher and SHA-256 manifest
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
-            test -z "$(gofmt -l tool/launcher.go)"
+            test -z "$(gofmt -l tool/*.go)"
           fi
           if [[ "$RUNNER_OS" == Windows ]]; then
             python tool/portable.py
           else
             python3 tool/portable.py
           fi
-      - name: Verify isolated launches with default and custom data paths
+      - name: Verify single instance, window activation, exit and custom data paths
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a python3 tool/check_portable.py

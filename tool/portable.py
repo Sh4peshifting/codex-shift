@@ -21,7 +21,8 @@ stage = Path('build/portable')
 stage.mkdir(exist_ok=True)
 payload = stage / 'payload.zip'
 (stage / 'go.mod').write_text('module codexshift/launcher\n\ngo 1.25\n')
-shutil.copyfile('tool/launcher.go', stage / 'launcher.go')
+for name in ('launcher.go', 'instance_windows.go', 'instance_unix.go'):
+    shutil.copyfile(Path('tool') / name, stage / name)
 dist = Path('dist')
 dist.mkdir(exist_ok=True)
 output = dist / ('CodexShift.exe' if windows else 'CodexShift')

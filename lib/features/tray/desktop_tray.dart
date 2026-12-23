@@ -6,6 +6,12 @@ import 'package:window_manager/window_manager.dart';
 import '../accounts/manager.dart';
 import '../settings/preferences.dart';
 
+Future<void> showMainWindow() async {
+  if (await windowManager.isMinimized()) await windowManager.restore();
+  await windowManager.show();
+  await windowManager.focus();
+}
+
 class DesktopTray with TrayListener, WindowListener {
   DesktopTray(this.accounts, this.settings);
   final Manager accounts;
@@ -88,11 +94,7 @@ class DesktopTray with TrayListener, WindowListener {
     } catch (_) {}
   }
 
-  Future<void> _open() async {
-    if (await windowManager.isMinimized()) await windowManager.restore();
-    await windowManager.show();
-    await windowManager.focus();
-  }
+  Future<void> _open() => showMainWindow();
 
   Future<void> _quit() async {
     if (_exiting) return;

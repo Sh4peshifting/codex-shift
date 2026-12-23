@@ -75,9 +75,6 @@ func unpack(root *os.Root, name string, member *zip.File) error {
 }
 
 func launch() error {
-	if fmt.Sprintf("%x", sha256.Sum256(payload)) != digest {
-		return os.ErrInvalid
-	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
@@ -92,6 +89,14 @@ func launch() error {
 	}
 	if err := os.MkdirAll(cache, 0700); err != nil {
 		return err
+	}
+	wait, release, err := claim(cache)
+	if err != nil || wait == nil {
+		return err
+	}
+	defer release()
+	if fmt.Sprintf("%x", sha256.Sum256(payload)) != digest {
+		return os.ErrInvalid
 	}
 	dir, err := os.MkdirTemp(cache, "shift-"+digest[:12]+"-")
 	if err != nil {
@@ -116,7 +121,24 @@ func launch() error {
 		app.Env = append(app.Env, "CODEX_HOME="+filepath.Join(os.Getenv("HOME"), ".codex"))
 	}
 	app.Stdout, app.Stderr = os.Stdout, os.Stderr
-	return app.Run()
+	input, err := app.StdinPipe()
+	if err != nil {
+		return err
+	}
+	if err := app.Start(); err != nil {
+		return err
+	}
+	if os.Getenv("CODEX_SHIFT_TEST_DIR") != "" {
+		fmt.Fprintln(os.Stdout, "launcher-ready")
+	}
+	go func() {
+		for wait() {
+			if _, err := input.Write([]byte{1}); err != nil {
+				return
+			}
+		}
+	}()
+	return app.Wait()
 }
 
 func main() {

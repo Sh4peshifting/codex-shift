@@ -50,16 +50,26 @@ with tempfile.TemporaryDirectory() as temp:
     binary = folder / source.name
     shutil.copy2(source, binary)
 
-    def check(custom):
-        expected = root / '指定 目录' if custom else folder / 'codex-shift-data'
-        args = ['--data-dir', str(expected)] if custom else []
-        env = dict(os.environ, CODEX_HOME=str(root / 'fake-home'),
-                   CODEX_SHIFT_TEST_DIR=str(expected), LIBGL_ALWAYS_SOFTWARE='1')
-        result = subprocess.run([str(binary), '--check-launch', *args], cwd=root,
-                                env=env, timeout=90)
-        if result.returncode != 23:
-            raise RuntimeError(f'First frame check failed ({result.returncode})')
+    env = dict(os.environ, CODEX_HOME=str(root / 'fake-home'),
+               CODEX_SHIFT_TEST_DIR=str(folder / 'codex-shift-data'),
+               LIBGL_ALWAYS_SOFTWARE='1')
+    command = [str(binary), '--check-launch']
+    with subprocess.Popen([*command, '--check-activation'], cwd=root,
+                          stdout=subprocess.PIPE, env=env) as first:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            ready = pool.submit(first.stdout.readline).result(timeout=60)
+        assert ready.strip() == b'launcher-ready'
+        second = subprocess.run(command, cwd=root, env=env,
+                                capture_output=True, timeout=30)
+        assert second.returncode == 0 and b'launcher-ready' not in second.stdout
+        status = first.wait(timeout=60)
+        if status != 23:
+            raise RuntimeError(f'Activation failed ({status})')
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(check, [False, True]))
+    # After a complete exit a new instance must accept a different path.
+    custom = str(root / '指定 目录')
+    env['CODEX_SHIFT_TEST_DIR'] = custom
+    restarted = subprocess.run([*command, '--data-dir', custom], cwd=root,
+                               env=env, timeout=90)
+    assert restarted.returncode == 23
     assert list(folder.iterdir()) == [binary]
