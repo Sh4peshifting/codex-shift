@@ -50,6 +50,13 @@ jobs:
         with:
           go-version: '1.25.x'
           cache: false
+      - name: Check Go formatting
+        id: goformat
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          gofmt -d tool/*.go
+          test -z "$(gofmt -l tool/*.go)"
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -100,9 +107,6 @@ jobs:
           if-no-files-found: error
       - name: Build portable launcher and SHA-256 manifest
         run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            test -z "$(gofmt -l tool/*.go)"
-          fi
           if [[ "$RUNNER_OS" == Windows ]]; then
             python tool/portable.py
           else
@@ -124,7 +128,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - name: Enforce formatting
-        if: steps.format.outcome == 'failure'
+        if: steps.format.outcome == 'failure' || steps.goformat.outcome == 'failure'
         run: exit 1
 
   release:
