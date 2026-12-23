@@ -88,8 +88,11 @@ class Manager extends ChangeNotifier {
     _watching = null;
   }
 
-  void lock() {
-    if (busy) {
+  Future<void> lock() async {
+    // _publish can expose updated rows before the background lock is released.
+    final pending = _background;
+    if (pending != null) await pending.future;
+    if (busy || _closed) {
       return;
     }
     _stop();

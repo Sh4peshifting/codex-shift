@@ -47,7 +47,10 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       expect(m.rows.first.source, 'Codex 同步');
-      m.lock();
+      final refresh = m.sync(quiet: true);
+      await m.lock();
+      await refresh;
+      expect(m.opened, isFalse);
       expect(m.rows, isEmpty);
       expect(await m.unlock(), isTrue);
       expect(await m.activate(second.id), isTrue);

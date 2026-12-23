@@ -64,7 +64,7 @@ void main() {
     expect(await manager.activate(b), isTrue);
     await append(b, 72);
     expect(manager.usage(a).single.percent, 31);
-    manager.lock();
+    await manager.lock();
     expect(manager.usage(a), isEmpty);
     await file.delete();
     expect(await manager.unlock(), isTrue);

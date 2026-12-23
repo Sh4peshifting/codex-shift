@@ -103,7 +103,7 @@ class DesktopTray with TrayListener, WindowListener {
       return;
     }
     _exiting = true;
-    accounts.lock();
+    await accounts.lock();
     await settings.pending;
     await _updates;
     await _disable();
