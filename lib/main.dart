@@ -25,8 +25,12 @@ Future<void> main(List<String> args) async {
     if (Preferences.arguments(args).contains('--check-activation')) {
       await windowManager.ensureInitialized();
       await windowManager.hide();
-      if (await windowManager.isVisible()) exit(25);
-      await stdin.first.timeout(const Duration(seconds: 45));
+      if (!await waitForVisibility(false)) exit(25);
+      final signal = await stdin.first.timeout(
+        const Duration(seconds: 45),
+        onTimeout: () => exit(27),
+      );
+      if (!signal.contains(1)) exit(28);
       await showMainWindow();
       if (!await windowManager.isVisible()) exit(26);
     }

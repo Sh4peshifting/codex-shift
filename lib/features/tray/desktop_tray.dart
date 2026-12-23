@@ -6,9 +6,19 @@ import 'package:window_manager/window_manager.dart';
 import '../accounts/manager.dart';
 import '../settings/preferences.dart';
 
+// Native show/hide requests can return before the window manager acts.
+Future<bool> waitForVisibility(bool visible) async {
+  for (var i = 0; i < 100; i++) {
+    if (await windowManager.isVisible() == visible) return true;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+  return false;
+}
+
 Future<void> showMainWindow() async {
   if (await windowManager.isMinimized()) await windowManager.restore();
   await windowManager.show();
+  await waitForVisibility(true);
   await windowManager.focus();
 }
 
