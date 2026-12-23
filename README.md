@@ -2,19 +2,21 @@
 
 Codex Shift 是一款使用 Flutter 和 Material Design 3 开发的桌面工具，目标是在多个 Codex 账号之间快速切换，同时保留本地项目列表、聊天记录和可共用的设置。
 
-**0.3.0 预览版**支持本地 ChatGPT 登录文件的保存、切换、撤销和官方重新授权。首次试用请先选择“查看示例账号”。真实切换会更改所选 Codex 状态目录的 `auth.json`，请先保存工作并退出所有使用这一登录的程序。
+**0.3.1 预览版**支持本地 ChatGPT 登录文件的保存、切换、撤销和官方重新授权。首次试用请先选择“查看示例账号”。真实切换会更改所选 Codex 状态目录的 `auth.json`，请先保存工作并退出所有使用这一登录的程序。
 
 ## 下载与试用
 
-打开 [Desktop 构建记录](https://github.com/Sh4peshifting/codex-shift/actions/workflows/desktop.yml)，选择最近一次成功的 `main` 构建，从 Artifacts 下载对应系统的 `codex-shift-*`。解开外层压缩包可见单个可执行文件和 `SHA256SUMS`。只需保留可执行文件即可启动。启动时自动展开运行库，退出时清理。预览版没有发行者签名或公证。
+从 [GitHub Releases](https://github.com/Sh4peshifting/codex-shift/releases/latest) 下载对应平台的单个程序和 `SHA256SUMS`。校验后将程序放在可写目录中运行，启动时自动展开运行库，退出时清理。预览版没有发行者签名或公证。每次主分支构建也会在 [Actions](https://github.com/Sh4peshifting/codex-shift/actions/workflows/desktop.yml) 保留测试产物。
 
 | 平台 | 启动 |
 | --- | --- |
-| Windows x64 | 双击 `CodexShift.exe`。首次运行可能出现 SmartScreen 提示 |
-| macOS 通用版 | 打开 `CodexShift`。Finder 可能同时打开终端，系统安全策略可能阻止未公证应用运行 |
-| Linux x64 | 双击 `CodexShift` 或运行 `./CodexShift`。需要 GTK 3、Ayatana AppIndicator、libsecret 和可用的中文字体。系统密钥模式需要已解锁的 Secret Service |
+| Windows x64 | 双击 `CodexShift-v0.3.1-windows-x64.exe`。首次运行可能出现 SmartScreen 提示 |
+| macOS 通用版 | 打开 `CodexShift-v0.3.1-macos-universal`。Finder 可能同时打开终端，系统安全策略可能阻止未公证应用运行 |
+| Linux x64 | 双击 `CodexShift-v0.3.1-linux-x64`。需要 GTK 3、Ayatana AppIndicator、libsecret 和可用的中文字体。系统密钥模式需要已解锁的 Secret Service |
 
-Actions 下载可能丢失 Unix 可执行权限。macOS 和 Linux 可在文件属性中允许执行，或在程序目录运行 `chmod +x CodexShift`。部分文件管理器会要求选择“运行”。
+macOS 和 Linux 下载后可能需要在文件属性中允许执行，或运行 `chmod +x 文件名`。部分文件管理器会要求选择“运行”。
+
+再次打开单文件会唤回同一用户正在使用的窗口，包括已最小化或隐藏到托盘的窗口。更换版本或使用不同的 `--data-dir` 前，请先从托盘彻底退出旧实例。升级只需替换程序，保留原数据目录和目录指针。
 
 ## 首次切换
 
